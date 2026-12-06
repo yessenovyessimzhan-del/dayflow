@@ -1,0 +1,225 @@
+import type { NoteItem, TaskItem, TaskList } from '@/types/planner';
+import { addDays, getTodayKey } from '@/utils/date';
+
+export function createSeedData(): {
+  lists: TaskList[];
+  tasks: TaskItem[];
+  notes: NoteItem[];
+} {
+  const today = getTodayKey();
+  const tomorrow = addDays(today, 1);
+  const inTwoDays = addDays(today, 2);
+  const nowIso = new Date().toISOString();
+
+  const lists: TaskList[] = [
+    {
+      id: 'work',
+      name: 'Работа',
+      color: '#007AFF',
+      icon: 'briefcase',
+      createdAt: nowIso,
+    },
+    {
+      id: 'personal',
+      name: 'Личное',
+      color: '#34C759',
+      icon: 'person',
+      createdAt: nowIso,
+    },
+    {
+      id: 'health',
+      name: 'Здоровье и спорт',
+      color: '#FF3B30',
+      icon: 'heart',
+      createdAt: nowIso,
+    },
+    {
+      id: 'shopping',
+      name: 'Покупки',
+      color: '#FF9500',
+      icon: 'cart',
+      createdAt: nowIso,
+    },
+  ];
+
+  const tasks: TaskItem[] = [
+    {
+      id: 'task-1',
+      title: 'Утренняя зарядка и стакан воды',
+      notes: '15 минут растяжки перед началом рабочего дня',
+      listId: 'health',
+      dueDate: today,
+      startTime: '08:30',
+      durationMinutes: 30,
+      reminderEnabled: false,
+      repeat: 'daily',
+      priority: 'medium',
+      flagged: false,
+      tags: ['рутина', 'здоровье'],
+      completed: true,
+      completedAt: nowIso,
+      createdAt: nowIso,
+    },
+    {
+      id: 'task-2',
+      title: 'Созвон по дизайну интерфейса',
+      notes: 'Показать прототип экрана «Сегодня» и согласовать анимации чекбоксов',
+      listId: 'work',
+      dueDate: today,
+      startTime: '11:00',
+      durationMinutes: 60,
+      reminderEnabled: true,
+      repeat: 'none',
+      priority: 'high',
+      flagged: true,
+      tags: ['дизайн', 'фокус'],
+      completed: false,
+      createdAt: nowIso,
+    },
+    {
+      id: 'task-3',
+      title: 'Глубокая работа: собрать таймлайн дня',
+      notes: 'Проверить отображение сетки часов и переходы между днями',
+      listId: 'work',
+      dueDate: today,
+      startTime: '14:30',
+      durationMinutes: 90,
+      reminderEnabled: true,
+      repeat: 'none',
+      priority: 'high',
+      flagged: false,
+      tags: ['фокус', 'проект'],
+      completed: false,
+      createdAt: nowIso,
+    },
+    {
+      id: 'task-4',
+      title: 'Вечерняя пробежка 5 км',
+      notes: 'Спокойный темп в парке',
+      listId: 'health',
+      dueDate: today,
+      startTime: '19:30',
+      durationMinutes: 45,
+      reminderEnabled: true,
+      repeat: 'weekdays',
+      priority: 'medium',
+      flagged: false,
+      tags: ['здоровье'],
+      completed: false,
+      createdAt: nowIso,
+    },
+    {
+      id: 'task-5',
+      title: 'Купить свежий кофе и ягоды',
+      listId: 'shopping',
+      dueDate: today,
+      reminderEnabled: false,
+      repeat: 'none',
+      priority: 'low',
+      flagged: false,
+      tags: ['дом'],
+      completed: false,
+      createdAt: nowIso,
+    },
+    {
+      id: 'task-6',
+      title: 'Оплатить подписки и проверить бюджет',
+      listId: 'personal',
+      dueDate: tomorrow,
+      startTime: '10:00',
+      durationMinutes: 30,
+      reminderEnabled: true,
+      repeat: 'monthly',
+      priority: 'medium',
+      flagged: true,
+      tags: ['финансы'],
+      completed: false,
+      createdAt: nowIso,
+    },
+    {
+      id: 'task-7',
+      title: 'Записаться к стоматологу',
+      listId: 'inbox',
+      dueDate: inTwoDays,
+      startTime: '16:00',
+      durationMinutes: 30,
+      reminderEnabled: true,
+      repeat: 'none',
+      priority: 'none',
+      flagged: false,
+      tags: ['личное'],
+      completed: false,
+      createdAt: nowIso,
+    },
+    {
+      id: 'task-8',
+      title: 'Почитать главу книги про продуктовую эстетику',
+      listId: 'personal',
+      reminderEnabled: false,
+      repeat: 'none',
+      priority: 'none',
+      flagged: false,
+      tags: ['идея'],
+      completed: false,
+      createdAt: nowIso,
+    },
+  ];
+
+  const notes: NoteItem[] = [
+    {
+      id: 'note-1',
+      title: 'Утренний ритуал',
+      content:
+        'Не проверять мессенджеры первые 30 минут после пробуждения. Сначала 3 главных приоритета на день, кофе и [[Система фокуса]].',
+      tags: ['рутина', 'фокус'],
+      pinned: true,
+      accentColor: '#E89B54',
+      linkedNoteIds: ['note-4'],
+      canvasX: 70,
+      canvasY: 70,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'note-2',
+      title: 'Список книг на зиму',
+      content:
+        '1. The Design of Everyday Things\n2. Make Time (Jake Knapp) — отлично дополняет [[Система фокуса]]\n3. Show Your Work',
+      tags: ['книги', 'идея'],
+      pinned: false,
+      accentColor: '#9D84E8',
+      canvasX: 320,
+      canvasY: 260,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'note-3',
+      title: 'Подарки близким',
+      content:
+        'Беспроводная зарядка MagSafe, тёплый плед, настольная лампа с тёплым светом. Сверить идеи перед выходными.',
+      tags: ['дом', 'покупки'],
+      pinned: false,
+      accentColor: '#5B9BF8',
+      canvasX: 70,
+      canvasY: 290,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'note-4',
+      title: 'Система фокуса',
+      content:
+        'Один главный блок глубокой работы утром по таймлайну и один вечерний обзор дня. См. [[Утренний ритуал]] и [[Список книг на зиму]].',
+      tags: ['фокус', 'идея'],
+      pinned: true,
+      accentColor: '#52B788',
+      canvasX: 330,
+      canvasY: 60,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+
+  return { lists, tasks, notes };
+}
