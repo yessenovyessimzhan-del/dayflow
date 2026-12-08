@@ -85,4 +85,12 @@ export type AppIconName =
   | 'sparkles'
   | 'arrowRight'
   | 'sun'
-  | 'moon';
+  | 'moon'
+  | 'cursor'
+  | 'hand'
+  | 'link'
+  | 'grid'
+  | 'fit'
+  | 'map'
+  | 'minus'
+  | 'undo';

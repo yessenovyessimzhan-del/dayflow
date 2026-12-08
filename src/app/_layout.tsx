@@ -1,9 +1,13 @@
+import '@/global.css';
+
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AmbientBackground } from '@/components/ui/ambient-background';
 import { PlannerProvider, usePlanner } from '@/store/planner-context';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -24,7 +28,7 @@ function RootNavigator() {
           colors: {
             ...DarkTheme.colors,
             background: palette.background,
-            card: palette.card,
+            card: palette.background,
             text: palette.text,
             primary: palette.accent,
             border: palette.separator,
@@ -35,7 +39,7 @@ function RootNavigator() {
           colors: {
             ...DefaultTheme.colors,
             background: palette.background,
-            card: palette.card,
+            card: palette.background,
             text: palette.text,
             primary: palette.accent,
             border: palette.separator,
@@ -45,33 +49,46 @@ function RootNavigator() {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="list/[id]"
-          options={{
+      <View style={styles.root}>
+        <AmbientBackground />
+        <Stack
+          screenOptions={{
             headerShown: false,
-            animation: 'slide_from_right',
-          }}
-        />
-        <Stack.Screen
-          name="settings"
-          options={{
-            headerShown: false,
-            presentation: 'modal',
-          }}
-        />
-      </Stack>
+            contentStyle: { backgroundColor: 'transparent' },
+          }}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="list/[id]"
+            options={{
+              headerShown: false,
+              animation: 'slide_from_right',
+            }}
+          />
+          <Stack.Screen
+            name="settings"
+            options={{
+              headerShown: false,
+              presentation: 'modal',
+            }}
+          />
+        </Stack>
+      </View>
     </ThemeProvider>
   );
 }
 
 export default function RootLayout() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={styles.root}>
       <PlannerProvider>
         <RootNavigator />
       </PlannerProvider>
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});

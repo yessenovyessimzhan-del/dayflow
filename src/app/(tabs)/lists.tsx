@@ -1,16 +1,20 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FloatingAddButton } from '@/components/floating-add-button';
 import { IOSIcon } from '@/components/ios-icon';
 import { ListEditorModal } from '@/components/list-editor-modal';
 import { TaskEditorModal } from '@/components/task-editor-modal';
-import { BottomTabInset, Fonts, MaxContentWidth, Radii } from '@/constants/theme';
+import { GlassButton } from '@/components/ui/glass-button';
+import { GlassContextMenu } from '@/components/ui/glass-context-menu';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { ConcentricRadii, TypographyTokens } from '@/constants/design-tokens';
+import { BottomTabInset, Fonts, MaxContentWidth } from '@/constants/theme';
 import { haptics } from '@/services/haptics';
 import { usePlanner } from '@/store/planner-context';
-import type { AppIconName } from '@/types/planner';
+import type { AppIconName, TaskList } from '@/types/planner';
 import { getTodayKey } from '@/utils/date';
 
 interface SmartTile {
@@ -25,6 +29,7 @@ export default function ListsScreen() {
   const { palette, tasks, lists, deleteList } = usePlanner();
   const [listModalVisible, setListModalVisible] = useState(false);
   const [taskModalVisible, setTaskModalVisible] = useState(false);
+  const [contextList, setContextList] = useState<TaskList | null>(null);
 
   const today = getTodayKey();
 
@@ -90,45 +95,28 @@ export default function ListsScreen() {
     return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
   }, [tasks]);
 
-  const confirmDeleteList = (id: string, name: string) => {
-    haptics.medium();
-    Alert.alert(
-      `Удалить «${name}»?`,
-      'Задачи из этого списка не пропадут — они перенесутся во «Входящие».',
-      [
-        { text: 'Отмена', style: 'cancel' },
-        {
-          text: 'Удалить',
-          style: 'destructive',
-          onPress: () => deleteList(id),
-        },
-      ]
-    );
-  };
-
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.safe, { backgroundColor: palette.background }]}>
+    <SafeAreaView edges={['top']} style={styles.safe}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: BottomTabInset + 40 },
+          { paddingBottom: BottomTabInset + 48 },
         ]}
         showsVerticalScrollIndicator={false}>
         <View style={styles.innerColumn}>
           {/* Header */}
           <View style={styles.headerRow}>
-            <Text style={[styles.largeTitle, { color: palette.text }]}>Списки</Text>
-            <Pressable
-              onPress={() => {
-                haptics.light();
-                setListModalVisible(true);
-              }}
-              style={[styles.addListPill, { backgroundColor: palette.card }]}>
-              <IOSIcon name="plus" size={16} color={palette.accent} weight="semibold" />
-              <Text style={[styles.addListText, { color: palette.accent }]}>Список</Text>
-            </Pressable>
+            <View style={styles.headerCopy}>
+              <Text style={[styles.subtitle, { color: palette.indigo }]}>УМНЫЕ ПАПКИ</Text>
+              <Text style={[styles.largeTitle, { color: palette.text }]}>Списки</Text>
+            </View>
+            <GlassButton
+              label="Список"
+              icon="plus"
+              size="sm"
+              variant="glass"
+              onPress={() => setListModalVisible(true)}
+            />
           </View>
 
           {/* 2x2 Smart Bento Grid */}
@@ -140,22 +128,33 @@ export default function ListsScreen() {
                   haptics.light();
                   router.push(`/list/${tile.id}`);
                 }}
-                style={({ pressed }) => [
-                  styles.bentoCard,
-                  { backgroundColor: palette.card },
-                  pressed && styles.pressedCard,
-                ]}>
-                <View style={styles.bentoTop}>
-                  <View style={[styles.bentoCircle, { backgroundColor: tile.color }]}>
-                    <IOSIcon name={tile.icon} size={17} filled color="#FFFFFF" />
+                style={({ pressed }) => [styles.bentoSlot, pressed && styles.pressedCard]}>
+                <GlassSurface
+                  level={1}
+                  fast
+                  radius={ConcentricRadii.card}
+                  contentStyle={styles.bentoCard}>
+                  <View style={styles.bentoTop}>
+                    <View
+                      style={[
+                        styles.bentoCircle,
+                        { backgroundColor: tile.color, shadowColor: tile.color },
+                      ]}>
+                      <IOSIcon name={tile.icon} size={17} filled color="#FFFFFF" />
+                    </View>
+                    <Text
+                      style={[
+                        styles.bentoCount,
+                        TypographyTokens.tabular,
+                        { color: palette.text },
+                      ]}>
+                      {tile.count}
+                    </Text>
                   </View>
-                  <Text style={[styles.bentoCount, styles.tabular, { color: palette.text }]}>
-                    {tile.count}
+                  <Text style={[styles.bentoTitle, { color: palette.textSecondary }]}>
+                    {tile.title}
                   </Text>
-                </View>
-                <Text style={[styles.bentoTitle, { color: palette.textSecondary }]}>
-                  {tile.title}
-                </Text>
+                </GlassSurface>
               </Pressable>
             ))}
           </View>
@@ -166,29 +165,36 @@ export default function ListsScreen() {
               haptics.light();
               router.push('/list/completed');
             }}
-            style={({ pressed }) => [
-              styles.completedRow,
-              { backgroundColor: palette.card },
-              pressed && styles.pressedCard,
-            ]}>
-            <View style={styles.rowLeft}>
-              <View style={[styles.smallCircle, { backgroundColor: palette.green }]}>
-                <IOSIcon name="checkmark" size={15} color="#FFFFFF" weight="bold" />
+            style={({ pressed }) => pressed && styles.pressedCard}>
+            <GlassSurface
+              level={1}
+              fast
+              radius={ConcentricRadii.card}
+              contentStyle={styles.completedRow}>
+              <View style={styles.rowLeft}>
+                <View style={[styles.smallCircle, { backgroundColor: palette.green }]}>
+                  <IOSIcon name="checkmark" size={15} color="#FFFFFF" weight="bold" />
+                </View>
+                <Text style={[styles.rowTitle, { color: palette.text }]}>Выполненные</Text>
               </View>
-              <Text style={[styles.rowTitle, { color: palette.text }]}>Выполненные</Text>
-            </View>
-            <View style={styles.rowRight}>
-              <Text style={[styles.rowCount, styles.tabular, { color: palette.textSecondary }]}>
-                {smartCounts.completed}
-              </Text>
-              <IOSIcon name="chevronRight" size={15} color={palette.textTertiary} />
-            </View>
+              <View style={styles.rowRight}>
+                <Text
+                  style={[
+                    styles.rowCount,
+                    TypographyTokens.tabular,
+                    { color: palette.textSecondary },
+                  ]}>
+                  {smartCounts.completed}
+                </Text>
+                <IOSIcon name="chevronRight" size={15} color={palette.textTertiary} />
+              </View>
+            </GlassSurface>
           </Pressable>
 
           {/* Custom Lists Section */}
           <View style={styles.section}>
             <Text style={[styles.sectionHeader, { color: palette.text }]}>Мои списки</Text>
-            <View style={[styles.groupedCard, { backgroundColor: palette.card }]}>
+            <GlassSurface level={1} fast radius={ConcentricRadii.card}>
               {lists.map((item, idx) => {
                 const count = listTaskCounts.get(item.id) ?? 0;
                 const isLast = idx === lists.length - 1;
@@ -199,10 +205,13 @@ export default function ListsScreen() {
                       haptics.light();
                       router.push(`/list/${item.id}`);
                     }}
-                    onLongPress={() => confirmDeleteList(item.id, item.name)}
+                    onLongPress={() => {
+                      haptics.medium();
+                      setContextList(item);
+                    }}
                     style={({ pressed }) => [
                       styles.listRow,
-                      pressed && { backgroundColor: palette.backgroundElement },
+                      pressed && { backgroundColor: palette.inputBackground },
                     ]}>
                     <View style={[styles.smallCircle, { backgroundColor: item.color }]}>
                       <IOSIcon name={item.icon} size={15} filled color="#FFFFFF" />
@@ -218,7 +227,11 @@ export default function ListsScreen() {
                       <Text style={[styles.rowTitle, { color: palette.text }]}>{item.name}</Text>
                       <View style={styles.rowRight}>
                         <Text
-                          style={[styles.rowCount, styles.tabular, { color: palette.textSecondary }]}>
+                          style={[
+                            styles.rowCount,
+                            TypographyTokens.tabular,
+                            { color: palette.textSecondary },
+                          ]}>
                           {count}
                         </Text>
                         <IOSIcon name="chevronRight" size={15} color={palette.textTertiary} />
@@ -227,9 +240,9 @@ export default function ListsScreen() {
                   </Pressable>
                 );
               })}
-            </View>
+            </GlassSurface>
             <Text style={[styles.hintText, { color: palette.textTertiary }]}>
-              Удерживайте список, чтобы удалить его
+              Удерживайте список, чтобы открыть меню действий
             </Text>
           </View>
 
@@ -237,7 +250,11 @@ export default function ListsScreen() {
           {taskTagsWithCount.length > 0 ? (
             <View style={styles.section}>
               <Text style={[styles.sectionHeader, { color: palette.text }]}>Теги</Text>
-              <View style={[styles.tagsCard, { backgroundColor: palette.card }]}>
+              <GlassSurface
+                level={1}
+                fast
+                radius={ConcentricRadii.card}
+                contentStyle={styles.tagsCard}>
                 <View style={styles.tagsWrap}>
                   {taskTagsWithCount.map(([tag, count]) => (
                     <Pressable
@@ -249,7 +266,7 @@ export default function ListsScreen() {
                       style={({ pressed }) => [
                         styles.tagPill,
                         { backgroundColor: palette.accentSoft },
-                        pressed && { opacity: 0.75 },
+                        pressed && { opacity: 0.78, transform: [{ scale: 0.97 }] },
                       ]}>
                       <Text style={[styles.tagPillText, { color: palette.accent }]}>
                         #{tag}
@@ -257,7 +274,7 @@ export default function ListsScreen() {
                       <Text
                         style={[
                           styles.tagCount,
-                          styles.tabular,
+                          TypographyTokens.tabular,
                           { color: palette.textSecondary },
                         ]}>
                         {count}
@@ -265,7 +282,7 @@ export default function ListsScreen() {
                     </Pressable>
                   ))}
                 </View>
-              </View>
+              </GlassSurface>
             </View>
           ) : null}
         </View>
@@ -283,6 +300,32 @@ export default function ListsScreen() {
         defaultListId="inbox"
         onClose={() => setTaskModalVisible(false)}
       />
+
+      <GlassContextMenu
+        visible={Boolean(contextList)}
+        title={contextList?.name}
+        subtitle="Задачи при удалении перенесутся во «Входящие»"
+        onClose={() => setContextList(null)}
+        items={
+          contextList
+            ? [
+                {
+                  id: 'open',
+                  label: 'Открыть список',
+                  icon: 'arrowRight',
+                  onPress: () => router.push(`/list/${contextList.id}`),
+                },
+                {
+                  id: 'delete',
+                  label: 'Удалить список',
+                  icon: 'trash',
+                  destructive: true,
+                  onPress: () => deleteList(contextList.id),
+                },
+              ]
+            : []
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -290,63 +333,52 @@ export default function ListsScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
+    backgroundColor: 'transparent',
   },
   scrollContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: 12,
     alignItems: 'center',
   },
   innerColumn: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: 14,
+    gap: 18,
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    marginBottom: 2,
+  },
+  headerCopy: {
+    gap: 3,
+  },
+  subtitle: {
+    fontFamily: Fonts.sans,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.8,
   },
   largeTitle: {
     fontFamily: Fonts.sans,
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '700',
-    letterSpacing: -0.6,
-  },
-  addListPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
-  },
-  addListText: {
-    fontFamily: Fonts.sans,
-    fontSize: 14,
-    fontWeight: '600',
+    ...TypographyTokens.largeTitle,
   },
   bentoGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
   },
-  bentoCard: {
-    width: '48%',
+  bentoSlot: {
+    width: '47.5%',
     flexGrow: 1,
-    borderRadius: Radii.lg,
-    padding: 14,
-    gap: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
+  },
+  bentoCard: {
+    padding: 16,
+    gap: 12,
   },
   pressedCard: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.9,
+    transform: [{ scale: 0.97 }],
   },
   bentoTop: {
     flexDirection: 'row',
@@ -354,30 +386,29 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   bentoCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
   },
   bentoCount: {
     fontFamily: Fonts.sans,
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '700',
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
   },
   bentoTitle: {
     fontFamily: Fonts.sans,
     fontSize: 15,
     fontWeight: '600',
   },
-  tabular: {
-    fontVariant: ['tabular-nums'],
-  },
   completedRow: {
-    borderRadius: Radii.lg,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -388,9 +419,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   smallCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -398,6 +429,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sans,
     fontSize: 16,
     fontWeight: '500',
+    letterSpacing: -0.15,
   },
   rowRight: {
     flexDirection: 'row',
@@ -407,27 +439,20 @@ const styles = StyleSheet.create({
   rowCount: {
     fontFamily: Fonts.sans,
     fontSize: 15,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   section: {
-    gap: 8,
-    marginTop: 4,
+    gap: 10,
   },
   sectionHeader: {
     fontFamily: Fonts.sans,
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: -0.3,
+    ...TypographyTokens.title2,
     marginLeft: 2,
-  },
-  groupedCard: {
-    borderRadius: Radii.lg,
-    overflow: 'hidden',
   },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 14,
+    paddingLeft: 16,
     gap: 12,
   },
   listRowBody: {
@@ -435,8 +460,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingRight: 14,
+    paddingVertical: 15,
+    paddingRight: 16,
   },
   hintText: {
     fontFamily: Fonts.sans,
@@ -444,21 +469,21 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   tagsCard: {
-    borderRadius: Radii.lg,
-    padding: 14,
+    padding: 16,
   },
   tagsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 9,
   },
   tagPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
+    minHeight: 36,
+    paddingHorizontal: 13,
     paddingVertical: 7,
-    borderRadius: Radii.pill,
+    borderRadius: ConcentricRadii.pill,
   },
   tagPillText: {
     fontFamily: Fonts.sans,
@@ -468,6 +493,6 @@ const styles = StyleSheet.create({
   tagCount: {
     fontFamily: Fonts.sans,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

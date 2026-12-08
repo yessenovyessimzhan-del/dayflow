@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,7 +14,13 @@ import { IOSIcon } from '@/components/ios-icon';
 import { NoteEditorModal } from '@/components/note-editor-modal';
 import { NotesCanvasView } from '@/components/notes-canvas-view';
 import { NotesGraphView } from '@/components/notes-graph-view';
-import { BottomTabInset, Fonts, MaxContentWidth, Radii } from '@/constants/theme';
+import { EmptyState } from '@/components/ui/empty-state';
+import { GlassContextMenu } from '@/components/ui/glass-context-menu';
+import { GlassInput } from '@/components/ui/glass-input';
+import { GlassSegmentedControl } from '@/components/ui/glass-segmented-control';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { ConcentricRadii, TypographyTokens } from '@/constants/design-tokens';
+import { BottomTabInset, Fonts, MaxContentWidth, resolveSoftNoteTone } from '@/constants/theme';
 import { haptics } from '@/services/haptics';
 import { usePlanner } from '@/store/planner-context';
 import type { NoteItem } from '@/types/planner';
@@ -30,12 +35,16 @@ const VIEW_MODES: { id: NotesViewMode; label: string }[] = [
 ];
 
 export default function NotesScreen() {
-  const { palette, notes, updateNote, convertNoteToTask } = usePlanner();
+  const { palette, colorScheme, notes, updateNote, deleteNote, convertNoteToTask } = usePlanner();
   const [viewMode, setViewMode] = useState<NotesViewMode>('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [editorVisible, setEditorVisible] = useState(false);
   const [editingNote, setEditingNote] = useState<NoteItem | null>(null);
+  const [newNoteCanvasPos, setNewNoteCanvasPos] = useState<{ x: number; y: number } | undefined>(
+    undefined
+  );
+  const [contextNote, setContextNote] = useState<NoteItem | null>(null);
 
   const noteTags = useMemo(() => {
     const set = new Set<string>();
@@ -72,14 +81,16 @@ export default function NotesScreen() {
     [filteredNotes]
   );
 
-  const openNewNote = () => {
+  const openNewNote = (canvasPos?: { x: number; y: number }) => {
     setEditingNote(null);
+    setNewNoteCanvasPos(canvasPos);
     setEditorVisible(true);
   };
 
   const openEditNote = (note: NoteItem) => {
     haptics.light();
     setEditingNote(note);
+    setNewNoteCanvasPos(undefined);
     setEditorVisible(true);
   };
 
@@ -90,140 +101,119 @@ export default function NotesScreen() {
 
   const renderNoteCard = (note: NoteItem) => {
     const updatedDate = formatShortDateLabel(toLocalDateKey(new Date(note.updatedAt)));
+    const tone = resolveSoftNoteTone(note.accentColor, colorScheme);
+
     return (
       <Pressable
         key={note.id}
         onPress={() => openEditNote(note)}
-        style={({ pressed }) => [
-          styles.noteCard,
-          { backgroundColor: palette.card },
-          pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
-        ]}>
-        <View style={styles.noteHeader}>
-          <View style={styles.noteTitleWrap}>
-            <View
-              style={[
-                styles.accentDot,
-                { backgroundColor: note.accentColor ?? palette.accent },
-              ]}
-            />
-            <Text numberOfLines={1} style={[styles.noteTitle, { color: palette.text }]}>
-              {note.title}
+        onLongPress={() => {
+          haptics.medium();
+          setContextNote(note);
+        }}
+        style={({ pressed }) => pressed && styles.cardPressed}>
+        <GlassSurface
+          level={1}
+          fast
+          radius={ConcentricRadii.card}
+          borderColor={tone.border}
+          contentStyle={styles.noteCard}>
+          <View style={styles.noteHeader}>
+            <View style={styles.noteTitleWrap}>
+              <View style={[styles.accentDot, { backgroundColor: tone.accent }]} />
+              <Text numberOfLines={1} style={[styles.noteTitle, { color: palette.text }]}>
+                {note.title}
+              </Text>
+            </View>
+
+            <View style={styles.noteIcons}>
+              <Pressable
+                onPress={() => {
+                  haptics.selection();
+                  updateNote(note.id, { pinned: !note.pinned });
+                }}
+                hitSlop={8}
+                style={styles.pinBtn}>
+                <IOSIcon
+                  name="pin"
+                  size={15}
+                  filled={note.pinned}
+                  color={note.pinned ? palette.orange : palette.textTertiary}
+                />
+              </Pressable>
+
+              <Pressable
+                onPress={() => handleQuickConvert(note)}
+                hitSlop={8}
+                style={[styles.toTaskBtn, { backgroundColor: palette.accentSoft }]}>
+                <IOSIcon name="arrowRight" size={13} color={palette.accent} />
+                <Text style={[styles.toTaskLabel, { color: palette.accent }]}>В задачу</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {note.content ? (
+            <Text numberOfLines={3} style={[styles.notePreview, { color: palette.textSecondary }]}>
+              {note.content}
             </Text>
+          ) : null}
+
+          <View style={styles.noteFooter}>
+            <Text style={[styles.noteDate, { color: palette.textTertiary }]}>{updatedDate}</Text>
+            <View style={styles.noteTagsRow}>
+              {note.tags.map((tag) => (
+                <View key={tag} style={[styles.tagChip, { backgroundColor: tone.halo }]}>
+                  <Text style={[styles.tagChipText, { color: tone.accent }]}>#{tag}</Text>
+                </View>
+              ))}
+            </View>
           </View>
-
-          <View style={styles.noteIcons}>
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                updateNote(note.id, { pinned: !note.pinned });
-              }}
-              hitSlop={8}>
-              <IOSIcon
-                name="pin"
-                size={15}
-                filled={note.pinned}
-                color={note.pinned ? palette.orange : palette.textTertiary}
-              />
-            </Pressable>
-
-            <Pressable
-              onPress={() => handleQuickConvert(note)}
-              hitSlop={8}
-              style={[styles.toTaskBtn, { backgroundColor: palette.accentSoft }]}>
-              <IOSIcon name="arrowRight" size={13} color={palette.accent} />
-              <Text style={[styles.toTaskLabel, { color: palette.accent }]}>В задачу</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {note.content ? (
-          <Text numberOfLines={3} style={[styles.notePreview, { color: palette.textSecondary }]}>
-            {note.content}
-          </Text>
-        ) : null}
-
-        <View style={styles.noteFooter}>
-          <Text style={[styles.noteDate, { color: palette.textTertiary }]}>{updatedDate}</Text>
-          <View style={styles.noteTagsRow}>
-            {note.tags.map((tag) => (
-              <View key={tag} style={[styles.tagChip, { backgroundColor: palette.inputBackground }]}>
-                <Text style={[styles.tagChipText, { color: palette.textSecondary }]}>#{tag}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
+        </GlassSurface>
       </Pressable>
     );
   };
 
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.safe, { backgroundColor: palette.background }]}>
+    <SafeAreaView edges={['top']} style={styles.safe}>
       <View style={styles.outerColumn}>
-        {/* Header + Segmented View Mode Switcher */}
+        {/* Header + Sliding Glass Segmented Control */}
         <View style={styles.headerBlock}>
           <View style={styles.headerRow}>
-            <View>
+            <View style={styles.headerCopy}>
               <Text style={[styles.subtitle, { color: palette.purple }]}>БАЗА ЗНАНИЙ</Text>
               <Text style={[styles.largeTitle, { color: palette.text }]}>Заметки</Text>
             </View>
-            <Text style={[styles.countLabel, styles.tabular, { color: palette.textSecondary }]}>
+            <Text
+              style={[
+                styles.countLabel,
+                TypographyTokens.tabular,
+                { color: palette.textSecondary },
+              ]}>
               {notes.length}
             </Text>
           </View>
 
-          <View style={[styles.segmented, { backgroundColor: palette.backgroundElement }]}>
-            {VIEW_MODES.map((mode) => {
-              const active = viewMode === mode.id;
-              return (
-                <Pressable
-                  key={mode.id}
-                  onPress={() => {
-                    haptics.selection();
-                    setViewMode(mode.id);
-                  }}
-                  style={[
-                    styles.segmentBtn,
-                    active && [styles.segmentActive, { backgroundColor: palette.card }],
-                  ]}>
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      { color: active ? palette.text : palette.textSecondary },
-                    ]}>
-                    {mode.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <GlassSegmentedControl
+            options={VIEW_MODES}
+            value={viewMode}
+            onChange={setViewMode}
+          />
         </View>
 
         {viewMode === 'list' ? (
           <ScrollView
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: BottomTabInset + 40 },
+              { paddingBottom: BottomTabInset + 48 },
             ]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled">
-            <View style={[styles.searchBar, { backgroundColor: palette.card }]}>
-              <IOSIcon name="search" size={16} color={palette.textTertiary} />
-              <TextInput
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder="Поиск по заметкам и #тегам..."
-                placeholderTextColor={palette.textTertiary}
-                style={[styles.searchInput, { color: palette.text }]}
-              />
-              {searchQuery ? (
-                <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                  <IOSIcon name="close" size={16} filled color={palette.textTertiary} />
-                </Pressable>
-              ) : null}
-            </View>
+            <GlassInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onClear={() => setSearchQuery('')}
+              placeholder="Поиск по заметкам и #тегам..."
+            />
 
             {noteTags.length > 0 ? (
               <ScrollView
@@ -234,20 +224,25 @@ export default function NotesScreen() {
                   onPress={() => {
                     haptics.selection();
                     setSelectedTag(null);
-                  }}
-                  style={[
-                    styles.filterChip,
-                    {
-                      backgroundColor: selectedTag === null ? palette.text : palette.card,
-                    },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      { color: selectedTag === null ? palette.background : palette.textSecondary },
-                    ]}>
-                    Все
-                  </Text>
+                  }}>
+                  <GlassSurface
+                    level={1}
+                    fast
+                    radius={ConcentricRadii.pill}
+                    tintColor={selectedTag === null ? palette.text : undefined}
+                    noShadow
+                    contentStyle={styles.filterChip}>
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        {
+                          color:
+                            selectedTag === null ? palette.background : palette.textSecondary,
+                        },
+                      ]}>
+                      Все
+                    </Text>
+                  </GlassSurface>
                 </Pressable>
                 {noteTags.map((tag) => {
                   const active = selectedTag === tag;
@@ -257,18 +252,22 @@ export default function NotesScreen() {
                       onPress={() => {
                         haptics.selection();
                         setSelectedTag(active ? null : tag);
-                      }}
-                      style={[
-                        styles.filterChip,
-                        { backgroundColor: active ? palette.accent : palette.card },
-                      ]}>
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          { color: active ? '#FFFFFF' : palette.textSecondary },
-                        ]}>
-                        #{tag}
-                      </Text>
+                      }}>
+                      <GlassSurface
+                        level={1}
+                        fast
+                        radius={ConcentricRadii.pill}
+                        tintColor={active ? palette.accent : undefined}
+                        noShadow
+                        contentStyle={styles.filterChip}>
+                        <Text
+                          style={[
+                            styles.filterChipText,
+                            { color: active ? '#FFFFFF' : palette.textSecondary },
+                          ]}>
+                          #{tag}
+                        </Text>
+                      </GlassSurface>
                     </Pressable>
                   );
                 })}
@@ -296,22 +295,23 @@ export default function NotesScreen() {
             ) : null}
 
             {filteredNotes.length === 0 ? (
-              <View style={[styles.emptyCard, { backgroundColor: palette.card }]}>
-                <View style={[styles.emptyIcon, { backgroundColor: palette.purpleSoft }]}>
-                  <IOSIcon name="note" size={24} color={palette.purple} />
-                </View>
-                <Text style={[styles.emptyTitle, { color: palette.text }]}>Пока пусто</Text>
-                <Text style={[styles.emptyBody, { color: palette.textSecondary }]}>
-                  Записывайте мысли, связывайте их через [[ссылки]] и смотрите связи на Графе и Доске.
-                </Text>
-              </View>
+              <EmptyState
+                icon="note"
+                iconColor={palette.purple}
+                iconBg={palette.purpleSoft}
+                title="Пока пусто"
+                description="Записывайте мысли, связывайте их через [[ссылки]] и исследуйте на Графе и Доске."
+                actionLabel="Создать заметку"
+                onAction={() => openNewNote()}
+              />
             ) : null}
           </ScrollView>
         ) : viewMode === 'graph' ? (
-          <View style={[styles.visualWrap, { paddingBottom: BottomTabInset - 6 }]}>
+          <View style={[styles.visualWrap, { paddingBottom: BottomTabInset - 4 }]}>
             <NotesGraphView
               notes={notes}
               onOpenNote={openEditNote}
+              onCreateNote={() => openNewNote()}
               onSelectTagFilter={(tag) => {
                 setSelectedTag(tag);
                 setViewMode('list');
@@ -319,25 +319,72 @@ export default function NotesScreen() {
             />
           </View>
         ) : (
-          <View style={[styles.visualWrap, { paddingBottom: BottomTabInset - 6 }]}>
-            <NotesCanvasView notes={notes} onOpenNote={openEditNote} />
+          <View style={[styles.visualWrap, { paddingBottom: BottomTabInset - 4 }]}>
+            <NotesCanvasView
+              notes={notes}
+              onOpenNote={openEditNote}
+              onCreateNoteAt={(pos) => openNewNote(pos)}
+            />
           </View>
         )}
       </View>
 
-      <FloatingAddButton
-        onPress={openNewNote}
-        color={palette.accent}
-        accessibilityLabel="Создать заметку"
-      />
+      {viewMode === 'list' ? (
+        <FloatingAddButton
+          onPress={() => openNewNote()}
+          color={palette.accent}
+          accessibilityLabel="Создать заметку"
+        />
+      ) : null}
 
       <NoteEditorModal
         visible={editorVisible}
         editingNote={editingNote}
+        defaultCanvasPos={newNoteCanvasPos}
         onClose={() => setEditorVisible(false)}
         onSelectNote={(target) => setEditingNote(target)}
         onConvertedToTask={() =>
           Alert.alert('Готово', 'Задача добавлена в список «Сегодня».')
+        }
+      />
+
+      <GlassContextMenu
+        visible={Boolean(contextNote)}
+        title={contextNote?.title}
+        subtitle="Быстрые действия с заметкой"
+        onClose={() => setContextNote(null)}
+        items={
+          contextNote
+            ? [
+                {
+                  id: 'open',
+                  label: 'Открыть заметку',
+                  icon: 'note',
+                  onPress: () => openEditNote(contextNote),
+                },
+                {
+                  id: 'pin',
+                  label: contextNote.pinned ? 'Открепить' : 'Закрепить сверху',
+                  icon: 'pin',
+                  iconFilled: contextNote.pinned,
+                  onPress: () =>
+                    updateNote(contextNote.id, { pinned: !contextNote.pinned }),
+                },
+                {
+                  id: 'convert',
+                  label: 'Превратить в задачу',
+                  icon: 'arrowRight',
+                  onPress: () => handleQuickConvert(contextNote),
+                },
+                {
+                  id: 'delete',
+                  label: 'Удалить заметку',
+                  icon: 'trash',
+                  destructive: true,
+                  onPress: () => deleteNote(contextNote.id),
+                },
+              ]
+            : []
         }
       />
     </SafeAreaView>
@@ -348,17 +395,18 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     alignItems: 'center',
+    backgroundColor: 'transparent',
   },
   outerColumn: {
     flex: 1,
     width: '100%',
     maxWidth: MaxContentWidth,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
   },
   headerBlock: {
     paddingTop: 10,
-    gap: 12,
-    marginBottom: 12,
+    gap: 14,
+    marginBottom: 14,
   },
   headerRow: {
     flexDirection: 'row',
@@ -366,80 +414,40 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 4,
   },
+  headerCopy: {
+    gap: 3,
+  },
   subtitle: {
     fontFamily: Fonts.sans,
     fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 0.7,
+    letterSpacing: 0.8,
   },
   largeTitle: {
     fontFamily: Fonts.sans,
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '700',
-    letterSpacing: -0.6,
+    ...TypographyTokens.largeTitle,
   },
   countLabel: {
     fontFamily: Fonts.sans,
     fontSize: 20,
-    fontWeight: '600',
+    fontWeight: '700',
     marginBottom: 4,
   },
-  tabular: {
-    fontVariant: ['tabular-nums'],
-  },
-  segmented: {
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: 12,
-    gap: 3,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentActive: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  segmentText: {
-    fontFamily: Fonts.sans,
-    fontSize: 13,
-    fontWeight: '600',
-  },
   scrollContent: {
-    gap: 14,
+    gap: 16,
   },
   visualWrap: {
     flex: 1,
   },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: Radii.md,
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: Fonts.sans,
-    fontSize: 15,
-    paddingVertical: 0,
-  },
   tagsFilterScroll: {
     gap: 8,
+    paddingVertical: 2,
   },
   filterChip: {
-    paddingHorizontal: 13,
+    minHeight: 36,
+    paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: Radii.pill,
+    justifyContent: 'center',
   },
   filterChipText: {
     fontFamily: Fonts.sans,
@@ -447,7 +455,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   section: {
-    gap: 8,
+    gap: 10,
   },
   sectionTitle: {
     fontFamily: Fonts.sans,
@@ -456,17 +464,15 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   cardsStack: {
-    gap: 10,
+    gap: 12,
+  },
+  cardPressed: {
+    opacity: 0.9,
+    transform: [{ scale: 0.98 }],
   },
   noteCard: {
-    borderRadius: Radii.lg,
-    padding: 15,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
+    padding: 16,
+    gap: 9,
   },
   noteHeader: {
     flexDirection: 'row',
@@ -489,21 +495,28 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sans,
     fontSize: 17,
     fontWeight: '600',
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
     flex: 1,
   },
   noteIcons: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 6,
+  },
+  pinBtn: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   toTaskBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
+    minHeight: 30,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: ConcentricRadii.pill,
   },
   toTaskLabel: {
     fontFamily: Fonts.sans,
@@ -532,39 +545,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   tagChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: ConcentricRadii.pill,
   },
   tagChipText: {
     fontFamily: Fonts.sans,
     fontSize: 11,
     fontWeight: '600',
-  },
-  emptyCard: {
-    borderRadius: Radii.xl,
-    padding: 28,
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 12,
-  },
-  emptyIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    fontFamily: Fonts.sans,
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  emptyBody: {
-    fontFamily: Fonts.sans,
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
-    maxWidth: 280,
   },
 });

@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,7 +13,13 @@ import { FloatingAddButton } from '@/components/floating-add-button';
 import { IOSIcon } from '@/components/ios-icon';
 import { TaskEditorModal } from '@/components/task-editor-modal';
 import { TaskRow } from '@/components/task-row';
-import { BottomTabInset, Fonts, MaxContentWidth, Radii } from '@/constants/theme';
+import { EmptyState } from '@/components/ui/empty-state';
+import { GlassButton } from '@/components/ui/glass-button';
+import { GlassInput } from '@/components/ui/glass-input';
+import { GlassSegmentedControl } from '@/components/ui/glass-segmented-control';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { ConcentricRadii, TypographyTokens } from '@/constants/design-tokens';
+import { BottomTabInset, Fonts, MaxContentWidth } from '@/constants/theme';
 import { haptics } from '@/services/haptics';
 import { usePlanner } from '@/store/planner-context';
 import type { TaskItem } from '@/types/planner';
@@ -26,6 +31,22 @@ import {
 } from '@/utils/date';
 
 type FilterChip = 'all' | 'flagged' | 'reminders';
+
+const FILTER_OPTIONS: { id: FilterChip; label: string }[] = [
+  { id: 'all', label: 'Все' },
+  { id: 'flagged', label: 'Важное' },
+  { id: 'reminders', label: 'Напоминания' },
+];
+
+function sortTasks(items: TaskItem[]) {
+  return [...items].sort((a, b) => {
+    const aMin = parseTimeToMinutes(a.startTime) ?? 9999;
+    const bMin = parseTimeToMinutes(b.startTime) ?? 9999;
+    if (aMin !== bMin) return aMin - bMin;
+    if (a.flagged !== b.flagged) return a.flagged ? -1 : 1;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+}
 
 export default function TodayScreen() {
   const {
@@ -45,15 +66,6 @@ export default function TodayScreen() {
 
   const today = getTodayKey();
   const listMap = useMemo(() => new Map(lists.map((l) => [l.id, l])), [lists]);
-
-  const sortTasks = (items: TaskItem[]) =>
-    [...items].sort((a, b) => {
-      const aMin = parseTimeToMinutes(a.startTime) ?? 9999;
-      const bMin = parseTimeToMinutes(b.startTime) ?? 9999;
-      if (aMin !== bMin) return aMin - bMin;
-      if (a.flagged !== b.flagged) return a.flagged ? -1 : 1;
-      return b.createdAt.localeCompare(a.createdAt);
-    });
 
   const matchesSearchAndFilter = useCallback(
     (task: TaskItem) => {
@@ -146,18 +158,16 @@ export default function TodayScreen() {
   };
 
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.safe, { backgroundColor: palette.background }]}>
+    <SafeAreaView edges={['top']} style={styles.safe}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: BottomTabInset + 40 },
+          { paddingBottom: BottomTabInset + 48 },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled">
         <View style={styles.innerColumn}>
-          {/* Top Large Title Header */}
+          {/* Header */}
           <View style={styles.headerRow}>
             <View style={styles.headerTextCol}>
               <Text style={[styles.dateSubtitle, { color: palette.accent }]}>
@@ -166,36 +176,58 @@ export default function TodayScreen() {
               <Text style={[styles.largeTitle, { color: palette.text }]}>Сегодня</Text>
             </View>
 
-            <Pressable
-              onPress={() => {
-                haptics.light();
-                router.push('/settings');
-              }}
-              style={[styles.settingsBtn, { backgroundColor: palette.card }]}>
-              <IOSIcon name="settings" size={19} color={palette.textSecondary} />
-            </Pressable>
+            <GlassButton
+              icon="settings"
+              size="icon"
+              variant="glass"
+              iconSize={19}
+              accessibilityLabel="Настройки"
+              onPress={() => router.push('/settings')}
+            />
           </View>
 
-          {/* Daily Focus Progress Card */}
-          <View style={[styles.progressCard, { backgroundColor: palette.card }]}>
+          {/* Daily Focus Liquid Glass Card */}
+          <GlassSurface
+            level={1}
+            radius={ConcentricRadii.panel}
+            contentStyle={styles.progressCard}>
             <View style={styles.progressTop}>
-              <View>
+              <View style={styles.progressCopy}>
                 <Text style={[styles.progressHeadline, { color: palette.text }]}>
                   {totalTodayCount === 0
                     ? 'Свободный день'
                     : doneTodayCount === totalTodayCount
-                      ? 'Все задачи на сегодня выполнены!'
+                      ? 'Все задачи выполнены'
                       : `Осталось ${totalTodayCount - doneTodayCount} из ${totalTodayCount}`}
                 </Text>
                 <Text style={[styles.progressSub, { color: palette.textSecondary }]}>
                   {totalTodayCount === 0
-                    ? 'Добавьте главное дело или время для фокуса'
-                    : `Выполнено ${Math.round(progressRatio * 100)}% плана`}
+                    ? 'Добавьте главное дело или тайм-блок'
+                    : `Выполнено ${Math.round(progressRatio * 100)}% плана на день`}
                 </Text>
               </View>
 
-              <View style={[styles.countBadge, { backgroundColor: palette.accentSoft }]}>
-                <Text style={[styles.countBadgeText, styles.tabular, { color: palette.accent }]}>
+              <View
+                style={[
+                  styles.countBadge,
+                  {
+                    backgroundColor:
+                      progressRatio === 1 && totalTodayCount > 0
+                        ? palette.greenSoft
+                        : palette.accentSoft,
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.countBadgeText,
+                    TypographyTokens.tabular,
+                    {
+                      color:
+                        progressRatio === 1 && totalTodayCount > 0
+                          ? palette.green
+                          : palette.accent,
+                    },
+                  ]}>
                   {doneTodayCount}/{totalTodayCount}
                 </Text>
               </View>
@@ -213,57 +245,22 @@ export default function TodayScreen() {
                 ]}
               />
             </View>
-          </View>
+          </GlassSurface>
 
-          {/* Search & Quick Filter Pills */}
-          <View style={[styles.searchBar, { backgroundColor: palette.card }]}>
-            <IOSIcon name="search" size={16} color={palette.textTertiary} />
-            <TextInput
+          {/* Search & Sliding Segmented Filter */}
+          <View style={styles.controlsStack}>
+            <GlassInput
               value={searchQuery}
               onChangeText={setSearchQuery}
+              onClear={() => setSearchQuery('')}
               placeholder="Поиск задач или #тегов..."
-              placeholderTextColor={palette.textTertiary}
-              style={[styles.searchInput, { color: palette.text }]}
             />
-            {searchQuery ? (
-              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                <IOSIcon name="close" size={16} filled color={palette.textTertiary} />
-              </Pressable>
-            ) : null}
-          </View>
 
-          <View style={styles.filterRow}>
-            {(
-              [
-                { id: 'all', label: 'Все' },
-                { id: 'flagged', label: 'Важное' },
-                { id: 'reminders', label: 'Напоминания' },
-              ] as const
-            ).map((chip) => {
-              const active = filter === chip.id;
-              return (
-                <Pressable
-                  key={chip.id}
-                  onPress={() => {
-                    haptics.selection();
-                    setFilter(chip.id);
-                  }}
-                  style={[
-                    styles.filterPill,
-                    {
-                      backgroundColor: active ? palette.text : palette.card,
-                    },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.filterText,
-                      { color: active ? palette.background : palette.textSecondary },
-                    ]}>
-                    {chip.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            <GlassSegmentedControl
+              options={FILTER_OPTIONS}
+              value={filter}
+              onChange={setFilter}
+            />
           </View>
 
           {/* Overdue Section */}
@@ -273,17 +270,19 @@ export default function TodayScreen() {
                 <View style={styles.sectionTitleRow}>
                   <IOSIcon name="bell" size={14} filled color={palette.red} />
                   <Text style={[styles.sectionTitle, { color: palette.red }]}>
-                    Просрочено ({overdueTasks.length})
+                    Просрочено · {overdueTasks.length}
                   </Text>
                 </View>
-                <Pressable onPress={handleMoveOverdueToToday} hitSlop={8}>
-                  <Text style={[styles.sectionAction, { color: palette.accent }]}>
-                    На сегодня
-                  </Text>
-                </Pressable>
+                <GlassButton
+                  label="На сегодня"
+                  size="sm"
+                  variant="tinted"
+                  accentColor={palette.accent}
+                  onPress={handleMoveOverdueToToday}
+                />
               </View>
 
-              <View style={[styles.card, { backgroundColor: palette.card }]}>
+              <GlassSurface level={1} fast radius={ConcentricRadii.card}>
                 {overdueTasks.map((task, idx) => (
                   <TaskRow
                     key={task.id}
@@ -295,7 +294,7 @@ export default function TodayScreen() {
                     onToggleFlag={toggleTaskFlag}
                   />
                 ))}
-              </View>
+              </GlassSurface>
             </View>
           ) : null}
 
@@ -309,12 +308,17 @@ export default function TodayScreen() {
                     {bucket.title}
                   </Text>
                 </View>
-                <Text style={[styles.sectionCount, styles.tabular, { color: palette.textTertiary }]}>
+                <Text
+                  style={[
+                    styles.sectionCount,
+                    TypographyTokens.tabular,
+                    { color: palette.textTertiary },
+                  ]}>
                   {bucket.items.length}
                 </Text>
               </View>
 
-              <View style={[styles.card, { backgroundColor: palette.card }]}>
+              <GlassSurface level={1} fast radius={ConcentricRadii.card}>
                 {bucket.items.map((task, idx) => (
                   <TaskRow
                     key={task.id}
@@ -327,25 +331,25 @@ export default function TodayScreen() {
                     onToggleFlag={toggleTaskFlag}
                   />
                 ))}
-              </View>
+              </GlassSurface>
             </View>
           ))}
 
           {/* Empty State */}
           {activeToday.length === 0 && overdueTasks.length === 0 ? (
-            <View style={[styles.emptyCard, { backgroundColor: palette.card }]}>
-              <View style={[styles.emptyIcon, { backgroundColor: palette.accentSoft }]}>
-                <IOSIcon name="sparkles" size={24} color={palette.accent} />
-              </View>
-              <Text style={[styles.emptyTitle, { color: palette.text }]}>
-                {searchQuery || filter !== 'all' ? 'Ничего не найдено' : 'Всё спокойно'}
-              </Text>
-              <Text style={[styles.emptyBody, { color: palette.textSecondary }]}>
-                {searchQuery || filter !== 'all'
+            <EmptyState
+              icon="sparkles"
+              iconColor={palette.accent}
+              iconBg={palette.accentSoft}
+              title={searchQuery || filter !== 'all' ? 'Ничего не найдено' : 'Спокойный день'}
+              description={
+                searchQuery || filter !== 'all'
                   ? 'Попробуйте изменить фильтр или поисковый запрос.'
-                  : 'Нажмите «+», чтобы запланировать задачу, тайм-блок или напоминание на сегодня.'}
-              </Text>
-            </View>
+                  : 'Запланируйте важное дело, тайм-блок или напоминание на сегодня.'
+              }
+              actionLabel={searchQuery || filter !== 'all' ? undefined : 'Добавить задачу'}
+              onAction={openCreate}
+            />
           ) : null}
 
           {/* Completed Today Drawer */}
@@ -358,7 +362,7 @@ export default function TodayScreen() {
                 }}
                 style={styles.completedToggle}>
                 <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
-                  Выполнено ({completedToday.length})
+                  Выполнено · {completedToday.length}
                 </Text>
                 <Text style={[styles.sectionAction, { color: palette.accent }]}>
                   {showCompleted ? 'Скрыть' : 'Показать'}
@@ -366,7 +370,7 @@ export default function TodayScreen() {
               </Pressable>
 
               {showCompleted ? (
-                <View style={[styles.card, { backgroundColor: palette.card }]}>
+                <GlassSurface level={1} fast radius={ConcentricRadii.card}>
                   {completedToday.map((task, idx) => (
                     <TaskRow
                       key={task.id}
@@ -379,7 +383,7 @@ export default function TodayScreen() {
                       onToggleFlag={toggleTaskFlag}
                     />
                   ))}
-                </View>
+                </GlassSurface>
               ) : null}
             </View>
           ) : null}
@@ -404,16 +408,17 @@ export default function TodayScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
+    backgroundColor: 'transparent',
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingHorizontal: 18,
+    paddingTop: 10,
     alignItems: 'center',
   },
   innerColumn: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: 14,
+    gap: 18,
   },
   headerRow: {
     flexDirection: 'row',
@@ -422,42 +427,21 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   headerTextCol: {
-    gap: 2,
+    gap: 3,
   },
   dateSubtitle: {
     fontFamily: Fonts.sans,
     fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 0.7,
+    letterSpacing: 0.8,
   },
   largeTitle: {
     fontFamily: Fonts.sans,
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '700',
-    letterSpacing: -0.6,
-  },
-  settingsBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    ...TypographyTokens.largeTitle,
   },
   progressCard: {
-    borderRadius: Radii.lg,
-    padding: 16,
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 1,
+    padding: 18,
+    gap: 14,
   },
   progressTop: {
     flexDirection: 'row',
@@ -465,81 +449,53 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  progressCopy: {
+    flex: 1,
+    gap: 2,
+  },
   progressHeadline: {
     fontFamily: Fonts.sans,
-    fontSize: 16,
-    fontWeight: '600',
-    letterSpacing: -0.2,
+    ...TypographyTokens.headline,
   },
   progressSub: {
     fontFamily: Fonts.sans,
     fontSize: 13,
-    marginTop: 2,
   },
   countBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: ConcentricRadii.pill,
   },
   countBadgeText: {
     fontFamily: Fonts.sans,
     fontSize: 13,
     fontWeight: '700',
   },
-  tabular: {
-    fontVariant: ['tabular-nums'],
-  },
   progressTrack: {
-    height: 6,
-    borderRadius: 3,
+    height: 7,
+    borderRadius: 4,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 4,
   },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: Radii.md,
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: Fonts.sans,
-    fontSize: 15,
-    paddingVertical: 0,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: Radii.pill,
-  },
-  filterText: {
-    fontFamily: Fonts.sans,
-    fontSize: 13,
-    fontWeight: '600',
+  controlsStack: {
+    gap: 12,
   },
   section: {
-    gap: 8,
+    gap: 10,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 4,
-    marginTop: 4,
   },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
   },
   sectionTitle: {
     fontFamily: Fonts.sans,
@@ -557,47 +513,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
-  card: {
-    borderRadius: Radii.lg,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 1,
-  },
-  emptyCard: {
-    borderRadius: Radii.xl,
-    padding: 28,
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 8,
-  },
-  emptyIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  emptyTitle: {
-    fontFamily: Fonts.sans,
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  emptyBody: {
-    fontFamily: Fonts.sans,
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
-    maxWidth: 280,
-  },
   completedToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 38,
     paddingHorizontal: 4,
-    paddingVertical: 4,
   },
 });

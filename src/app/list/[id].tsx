@@ -1,13 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FloatingAddButton } from '@/components/floating-add-button';
-import { IOSIcon } from '@/components/ios-icon';
 import { TaskEditorModal } from '@/components/task-editor-modal';
 import { TaskRow } from '@/components/task-row';
-import { Fonts, MaxContentWidth, Radii } from '@/constants/theme';
+import { EmptyState } from '@/components/ui/empty-state';
+import { GlassButton } from '@/components/ui/glass-button';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { ConcentricRadii, TypographyTokens } from '@/constants/design-tokens';
+import { Fonts, MaxContentWidth } from '@/constants/theme';
 import { haptics } from '@/services/haptics';
 import { usePlanner } from '@/store/planner-context';
 import type { TaskItem } from '@/types/planner';
@@ -85,79 +88,86 @@ export default function ListDetailScreen() {
       : 'inbox';
 
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={[styles.safe, { backgroundColor: palette.background }]}>
-      {/* Top iOS Back Nav */}
+    <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
+      {/* Floating Top Bar */}
       <View style={styles.navBar}>
-        <Pressable
-          onPress={() => {
-            haptics.light();
-            router.back();
-          }}
-          hitSlop={10}
-          style={styles.backBtn}>
-          <IOSIcon name="chevronLeft" size={20} color={palette.accent} weight="semibold" />
-          <Text style={[styles.backText, { color: palette.accent }]}>Списки</Text>
-        </Pressable>
+        <GlassButton
+          label="Списки"
+          icon="chevronLeft"
+          size="sm"
+          variant="glass"
+          onPress={() => router.back()}
+        />
 
         {decodedId !== 'completed' && completedItems.length > 0 ? (
-          <Pressable
-            onPress={() => {
-              haptics.selection();
-              setShowCompleted((v) => !v);
-            }}
-            hitSlop={8}>
-            <Text style={[styles.toggleDoneText, { color: palette.accent }]}>
-              {showCompleted ? 'Скрыть готовые' : `Готовые (${completedItems.length})`}
-            </Text>
-          </Pressable>
+          <GlassButton
+            label={showCompleted ? 'Скрыть готовые' : `Готовые · ${completedItems.length}`}
+            size="sm"
+            variant="tinted"
+            accentColor={meta.color}
+            onPress={() => setShowCompleted((v) => !v)}
+          />
         ) : null}
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.innerColumn}>
           <View style={styles.titleRow}>
             <Text style={[styles.largeTitle, { color: meta.color }]}>{meta.title}</Text>
-            <Text style={[styles.totalCount, styles.tabular, { color: palette.textSecondary }]}>
+            <Text
+              style={[
+                styles.totalCount,
+                TypographyTokens.tabular,
+                { color: palette.textSecondary },
+              ]}>
               {decodedId === 'completed' ? completedItems.length : activeItems.length}
             </Text>
           </View>
 
           {activeItems.length > 0 ? (
-            <View style={[styles.card, { backgroundColor: palette.card }]}>
+            <GlassSurface level={1} fast radius={ConcentricRadii.card}>
               {activeItems.map((task, idx) => (
                 <TaskRow
                   key={task.id}
                   task={task}
                   list={listMap.get(task.listId)}
-                  showListBadge={defaultListId === 'inbox' || decodedId === 'today' || decodedId === 'scheduled' || decodedId === 'important' || decodedId.startsWith('tag:')}
+                  showListBadge={
+                    defaultListId === 'inbox' ||
+                    decodedId === 'today' ||
+                    decodedId === 'scheduled' ||
+                    decodedId === 'important' ||
+                    decodedId.startsWith('tag:')
+                  }
                   isLast={idx === activeItems.length - 1}
                   onPress={openEdit}
                   onToggleComplete={toggleTaskCompletion}
                   onToggleFlag={toggleTaskFlag}
                 />
               ))}
-            </View>
+            </GlassSurface>
           ) : decodedId !== 'completed' ? (
-            <View style={[styles.emptyCard, { backgroundColor: palette.card }]}>
-              <Text style={[styles.emptyTitle, { color: palette.text }]}>Нет активных задач</Text>
-              <Text style={[styles.emptyBody, { color: palette.textSecondary }]}>
-                Нажмите «+», чтобы добавить новое напоминание в этот раздел.
-              </Text>
-            </View>
+            <EmptyState
+              icon="checkmark"
+              iconColor={meta.color}
+              iconBg={`${meta.color}1E`}
+              title="Нет активных задач"
+              description="Нажмите «+», чтобы добавить новое напоминание в этот раздел."
+              actionLabel="Добавить задачу"
+              onAction={() => {
+                setEditingTask(null);
+                setEditorVisible(true);
+              }}
+            />
           ) : null}
 
           {showCompleted && completedItems.length > 0 ? (
             <View style={styles.completedSection}>
               {decodedId !== 'completed' ? (
                 <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
-                  Выполненные ({completedItems.length})
+                  Выполненные · {completedItems.length}
                 </Text>
               ) : null}
-              <View style={[styles.card, { backgroundColor: palette.card }]}>
+              <GlassSurface level={1} fast radius={ConcentricRadii.card}>
                 {completedItems.map((task, idx) => (
                   <TaskRow
                     key={task.id}
@@ -169,7 +179,7 @@ export default function ListDetailScreen() {
                     onToggleFlag={toggleTaskFlag}
                   />
                 ))}
-              </View>
+              </GlassSurface>
             </View>
           ) : null}
         </View>
@@ -200,83 +210,42 @@ export default function ListDetailScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
+    backgroundColor: 'transparent',
   },
   navBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  backText: {
-    fontFamily: Fonts.sans,
-    fontSize: 17,
-    fontWeight: '400',
-  },
-  toggleDoneText: {
-    fontFamily: Fonts.sans,
-    fontSize: 15,
-    fontWeight: '500',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 110,
+    paddingHorizontal: 18,
+    paddingBottom: 116,
     alignItems: 'center',
   },
   innerColumn: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    gap: 14,
+    gap: 16,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    marginTop: 4,
+    marginTop: 6,
   },
   largeTitle: {
     fontFamily: Fonts.sans,
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '700',
-    letterSpacing: -0.6,
+    ...TypographyTokens.largeTitle,
   },
   totalCount: {
     fontFamily: Fonts.sans,
     fontSize: 22,
     fontWeight: '700',
   },
-  tabular: {
-    fontVariant: ['tabular-nums'],
-  },
-  card: {
-    borderRadius: Radii.lg,
-    overflow: 'hidden',
-  },
-  emptyCard: {
-    borderRadius: Radii.xl,
-    padding: 28,
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
-  },
-  emptyTitle: {
-    fontFamily: Fonts.sans,
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  emptyBody: {
-    fontFamily: Fonts.sans,
-    fontSize: 14,
-    textAlign: 'center',
-  },
   completedSection: {
-    gap: 8,
+    gap: 10,
     marginTop: 6,
   },
   sectionTitle: {

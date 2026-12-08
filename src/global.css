@@ -1,9 +1,69 @@
 :root {
   --font-display:
-    Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
-    Segoe UI Symbol, Noto Color Emoji;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', system-ui,
+    sans-serif;
   --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
-  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  --font-rounded: 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
+
+  /* iOS Liquid Glass tokens (Light) */
+  --glass-layer-0: #f3f6fb;
+  --glass-layer-1: rgba(255, 255, 255, 0.72);
+  --glass-layer-2: rgba(255, 255, 255, 0.78);
+  --glass-layer-3: rgba(255, 255, 255, 0.9);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-specular: rgba(255, 255, 255, 0.85);
+  --glass-shadow: rgba(15, 28, 60, 0.1);
+  --glass-focus: rgba(0, 122, 255, 0.45);
+  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --glass-layer-0: #07090f;
+    --glass-layer-1: rgba(28, 30, 38, 0.68);
+    --glass-layer-2: rgba(34, 37, 47, 0.76);
+    --glass-layer-3: rgba(26, 29, 38, 0.9);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --glass-specular: rgba(255, 255, 255, 0.2);
+    --glass-shadow: rgba(0, 0, 0, 0.55);
+    --glass-focus: rgba(59, 151, 255, 0.55);
+    --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+  }
+}
+
+html,
+body,
+#root {
+  font-family: var(--font-display);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--glass-focus) !important;
+  outline-offset: 2px;
+}
+
+/* Subtle iOS-like custom scrollbars for Web */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
 }

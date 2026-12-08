@@ -1,15 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { NativeTabs } from 'expo-router/native-tabs';
 import React from 'react';
+import { Platform } from 'react-native';
 
 import { usePlanner } from '@/store/planner-context';
 
 export default function AppTabs() {
-  const { palette } = usePlanner();
+  const { palette, colorScheme } = usePlanner();
 
   return (
     <NativeTabs
-      backgroundColor={palette.background}
+      backgroundColor={Platform.OS === 'ios' ? undefined : palette.background}
+      blurEffect={colorScheme === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterialLight'}
       tintColor={palette.accent}
       iconColor={{ default: palette.textSecondary, selected: palette.accent }}
       labelStyle={{

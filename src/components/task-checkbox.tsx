@@ -10,6 +10,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { IOSIcon } from '@/components/ios-icon';
+import { SpringPresets } from '@/constants/design-tokens';
 import { usePlanner } from '@/store/planner-context';
 import type { Priority } from '@/types/planner';
 
@@ -26,17 +27,19 @@ export function TaskCheckbox({
   accentColor,
   onToggle,
 }: TaskCheckboxProps) {
-  const { palette } = usePlanner();
+  const { palette, colorScheme } = usePlanner();
   const progress = useSharedValue(checked ? 1 : 0);
   const scale = useSharedValue(1);
 
   useEffect(() => {
-    progress.value = withTiming(checked ? 1 : 0, { duration: 180 });
+    progress.set(withTiming(checked ? 1 : 0, { duration: 200 }));
     if (checked) {
-      scale.value = withSequence(
-        withSpring(0.84, { damping: 14, stiffness: 360 }),
-        withSpring(1.06, { damping: 12, stiffness: 320 }),
-        withSpring(1, { damping: 16, stiffness: 280 })
+      scale.set(
+        withSequence(
+          withSpring(0.84, SpringPresets.press),
+          withSpring(1.08, SpringPresets.snappy),
+          withSpring(1, SpringPresets.fluid)
+        )
       );
     }
   }, [checked, progress, scale]);
@@ -51,22 +54,18 @@ export function TaskCheckbox({
           : (accentColor ?? palette.textTertiary);
 
   const fillColor = accentColor ?? palette.accent;
+  const idleBg =
+    colorScheme === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(255, 255, 255, 0.55)';
 
-  const boxStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ scale: scale.value }],
-      backgroundColor: interpolateColor(
-        progress.value,
-        [0, 1],
-        ['transparent', fillColor]
-      ),
-      borderColor: interpolateColor(progress.value, [0, 1], [ringColor, fillColor]),
-    };
-  });
+  const boxStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+    backgroundColor: interpolateColor(progress.get(), [0, 1], [idleBg, fillColor]),
+    borderColor: interpolateColor(progress.get(), [0, 1], [ringColor, fillColor]),
+  }));
 
   const innerCheckStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ scale: 0.65 + progress.value * 0.35 }],
+    opacity: progress.get(),
+    transform: [{ scale: 0.6 + progress.get() * 0.4 }],
   }));
 
   return (
@@ -76,7 +75,17 @@ export function TaskCheckbox({
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       style={styles.hitTarget}>
-      <Animated.View style={[styles.circle, boxStyle]}>
+      <Animated.View
+        style={[
+          styles.circle,
+          checked && {
+            shadowColor: fillColor,
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: 0.34,
+            shadowRadius: 7,
+          },
+          boxStyle,
+        ]}>
         <Animated.View style={innerCheckStyle}>
           <IOSIcon name="checkmark" size={13} color="#FFFFFF" weight="bold" />
         </Animated.View>
@@ -87,16 +96,18 @@ export function TaskCheckbox({
 
 const styles = StyleSheet.create({
   hitTarget: {
-    paddingTop: 2,
-    paddingRight: 2,
+    width: 34,
+    height: 34,
+    marginLeft: -5,
+    marginTop: -4,
     justifyContent: 'center',
     alignItems: 'center',
   },
   circle: {
-    width: 23,
-    height: 23,
+    width: 24,
+    height: 24,
     borderRadius: 12,
-    borderWidth: 1.8,
+    borderWidth: 1.75,
     alignItems: 'center',
     justifyContent: 'center',
   },

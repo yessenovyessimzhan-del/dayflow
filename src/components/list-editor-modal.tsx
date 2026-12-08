@@ -12,7 +12,11 @@ import {
 } from 'react-native';
 
 import { IOSIcon } from '@/components/ios-icon';
-import { Fonts, ListAccentColors, Radii } from '@/constants/theme';
+import { AmbientBackground } from '@/components/ui/ambient-background';
+import { GlassButton } from '@/components/ui/glass-button';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { ConcentricRadii, TypographyTokens } from '@/constants/design-tokens';
+import { Fonts, ListAccentColors } from '@/constants/theme';
 import { haptics } from '@/services/haptics';
 import { usePlanner } from '@/store/planner-context';
 import type { AppIconName } from '@/types/planner';
@@ -59,33 +63,30 @@ function ListEditorBody({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.container, { backgroundColor: palette.background }]}>
+    <View style={styles.root}>
+      <AmbientBackground />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.container}>
         <View style={[styles.header, { borderBottomColor: palette.separator }]}>
-          <Pressable onPress={onClose} hitSlop={8} style={styles.headerBtn}>
-            <Text style={[styles.cancelText, { color: palette.accent }]}>Отмена</Text>
-          </Pressable>
+          <GlassButton label="Отмена" size="sm" variant="subtle" onPress={onClose} />
           <Text style={[styles.headerTitle, { color: palette.text }]}>Новый список</Text>
-          <Pressable
-            onPress={handleSave}
+          <GlassButton
+            label="Готово"
+            size="sm"
+            variant="primary"
             disabled={!name.trim()}
-            hitSlop={8}
-            style={styles.headerBtn}>
-            <Text
-              style={[
-                styles.saveText,
-                { color: name.trim() ? palette.accent : palette.textTertiary },
-              ]}>
-              Готово
-            </Text>
-          </Pressable>
+            onPress={handleSave}
+          />
         </View>
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {/* Preview Icon + Name Card */}
-          <View style={[styles.card, { backgroundColor: palette.card }]}>
-            <View style={[styles.previewCircle, { backgroundColor: color }]}>
+          <GlassSurface level={1} fast radius={ConcentricRadii.panel} contentStyle={styles.card}>
+            <View
+              style={[
+                styles.previewCircle,
+                { backgroundColor: color, shadowColor: color },
+              ]}>
               <IOSIcon name={icon} size={34} filled color="#FFFFFF" />
             </View>
 
@@ -102,10 +103,9 @@ function ListEditorBody({ onClose }: { onClose: () => void }) {
                 { backgroundColor: palette.inputBackground, color: palette.text },
               ]}
             />
-          </View>
+          </GlassSurface>
 
-          {/* Colors */}
-          <View style={[styles.gridCard, { backgroundColor: palette.card }]}>
+          <GlassSurface level={1} fast radius={ConcentricRadii.card} contentStyle={styles.gridCard}>
             <View style={styles.swatchRow}>
               {ListAccentColors.map((item) => {
                 const active = color === item.hex;
@@ -118,17 +118,16 @@ function ListEditorBody({ onClose }: { onClose: () => void }) {
                     }}
                     style={[
                       styles.swatchOuter,
-                      active && { borderColor: palette.textTertiary, borderWidth: 2.5 },
+                      active && { borderColor: item.hex, borderWidth: 2 },
                     ]}>
                     <View style={[styles.swatchInner, { backgroundColor: item.hex }]} />
                   </Pressable>
                 );
               })}
             </View>
-          </View>
+          </GlassSurface>
 
-          {/* Icons */}
-          <View style={[styles.gridCard, { backgroundColor: palette.card }]}>
+          <GlassSurface level={1} fast radius={ConcentricRadii.card} contentStyle={styles.gridCard}>
             <View style={styles.swatchRow}>
               {LIST_ICONS.map((iconName) => {
                 const active = icon === iconName;
@@ -155,13 +154,17 @@ function ListEditorBody({ onClose }: { onClose: () => void }) {
                 );
               })}
             </View>
-          </View>
+          </GlassSurface>
         </ScrollView>
       </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   container: {
     flex: 1,
   },
@@ -169,35 +172,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerBtn: {
-    minWidth: 70,
-  },
   headerTitle: {
     fontFamily: Fonts.sans,
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  cancelText: {
-    fontFamily: Fonts.sans,
-    fontSize: 17,
-  },
-  saveText: {
-    fontFamily: Fonts.sans,
-    fontSize: 17,
-    fontWeight: '600',
-    textAlign: 'right',
+    ...TypographyTokens.headline,
   },
   content: {
-    padding: 16,
+    padding: 18,
     gap: 16,
   },
   card: {
-    borderRadius: Radii.xl,
-    padding: 20,
+    padding: 22,
     alignItems: 'center',
     gap: 18,
   },
@@ -207,24 +195,22 @@ const styles = StyleSheet.create({
     borderRadius: 39,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
     elevation: 6,
   },
   nameInput: {
     width: '100%',
-    borderRadius: Radii.md,
+    borderRadius: ConcentricRadii.control,
     paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingVertical: 14,
     fontFamily: Fonts.sans,
     fontSize: 18,
     fontWeight: '600',
     textAlign: 'center',
   },
   gridCard: {
-    borderRadius: Radii.lg,
     padding: 16,
   },
   swatchRow: {

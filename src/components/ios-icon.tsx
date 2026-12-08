@@ -43,6 +43,14 @@ const ICON_MAP: Record<AppIconName, IconSpec> = {
   arrowRight: { sf: 'arrow.up.right', sfFilled: 'arrow.up.right', ion: 'arrow-redo-outline', ionFilled: 'arrow-redo' },
   sun: { sf: 'sun.max', sfFilled: 'sun.max.fill', ion: 'sunny-outline', ionFilled: 'sunny' },
   moon: { sf: 'moon', sfFilled: 'moon.fill', ion: 'moon-outline', ionFilled: 'moon' },
+  cursor: { sf: 'cursorarrow', sfFilled: 'cursorarrow', ion: 'navigate-outline', ionFilled: 'navigate' },
+  hand: { sf: 'hand.raised', sfFilled: 'hand.raised.fill', ion: 'hand-left-outline', ionFilled: 'hand-left' },
+  link: { sf: 'link', sfFilled: 'link', ion: 'link-outline', ionFilled: 'link' },
+  grid: { sf: 'square.grid.2x2', sfFilled: 'square.grid.2x2.fill', ion: 'grid-outline', ionFilled: 'grid' },
+  fit: { sf: 'arrow.up.left.and.arrow.down.right', sfFilled: 'arrow.up.left.and.arrow.down.right', ion: 'scan-outline', ionFilled: 'scan' },
+  map: { sf: 'map', sfFilled: 'map.fill', ion: 'map-outline', ionFilled: 'map' },
+  minus: { sf: 'minus', sfFilled: 'minus', ion: 'remove', ionFilled: 'remove' },
+  undo: { sf: 'arrow.uturn.backward', sfFilled: 'arrow.uturn.backward', ion: 'arrow-undo-outline', ionFilled: 'arrow-undo' },
 };
 
 interface IOSIconProps {

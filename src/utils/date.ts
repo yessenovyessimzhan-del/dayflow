@@ -1,5 +1,20 @@
 import type { RepeatRule } from '@/types/planner';
 
+const MONTHS_NOMINATIVE = [
+  'Январь',
+  'Февраль',
+  'Март',
+  'Апрель',
+  'Май',
+  'Июнь',
+  'Июль',
+  'Август',
+  'Сентябрь',
+  'Октябрь',
+  'Ноябрь',
+  'Декабрь',
+];
+
 const MONTHS_SHORT = [
   'янв.',
   'фев.',
@@ -64,11 +79,33 @@ export function addDays(dateKey: string, deltaDays: number): string {
   return toLocalDateKey(date);
 }
 
+export function addMonths(dateKey: string, deltaMonths: number): string {
+  const date = parseLocalDateKey(dateKey);
+  const originalDay = date.getDate();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + deltaMonths);
+  const daysInTargetMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  date.setDate(Math.min(originalDay, daysInTargetMonth));
+  return toLocalDateKey(date);
+}
+
+export function addYears(dateKey: string, deltaYears: number): string {
+  return addMonths(dateKey, deltaYears * 12);
+}
+
+export function formatMonthYear(year: number, monthIndex: number): string {
+  return `${MONTHS_NOMINATIVE[monthIndex] ?? ''} ${year}`;
+}
+
 export function formatRussianDateHeader(dateKey: string): string {
   const date = parseLocalDateKey(dateKey);
   const weekday = WEEKDAYS_FULL[date.getDay()];
   const day = date.getDate();
   const month = MONTHS_GENITIVE[date.getMonth()];
+  const currentYear = new Date().getFullYear();
+  if (date.getFullYear() !== currentYear) {
+    return `${weekday}, ${day} ${month} ${date.getFullYear()}`;
+  }
   return `${weekday}, ${day} ${month}`;
 }
 
@@ -78,6 +115,10 @@ export function formatShortDateLabel(dateKey: string): string {
   if (dateKey === addDays(today, 1)) return 'Завтра';
   if (dateKey === addDays(today, -1)) return 'Вчера';
   const date = parseLocalDateKey(dateKey);
+  const currentYear = new Date().getFullYear();
+  if (date.getFullYear() !== currentYear) {
+    return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
+  }
   return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
 }
 
@@ -90,13 +131,20 @@ export function getDayNumber(dateKey: string): number {
   return parseLocalDateKey(dateKey).getDate();
 }
 
-export function getDateRangeAroundToday(pastDays = 2, futureDays = 11): string[] {
-  const today = getTodayKey();
+export function getDateRangeAroundDate(
+  anchorDateKey: string,
+  pastDays = 3,
+  futureDays = 10
+): string[] {
   const days: string[] = [];
   for (let i = -pastDays; i <= futureDays; i += 1) {
-    days.push(addDays(today, i));
+    days.push(addDays(anchorDateKey, i));
   }
   return days;
+}
+
+export function getDateRangeAroundToday(pastDays = 2, futureDays = 11): string[] {
+  return getDateRangeAroundDate(getTodayKey(), pastDays, futureDays);
 }
 
 export function parseTimeToMinutes(time?: string): number | null {

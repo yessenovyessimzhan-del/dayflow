@@ -13,7 +13,13 @@ import {
 } from 'react-native';
 
 import { IOSIcon } from '@/components/ios-icon';
-import { Fonts, Radii } from '@/constants/theme';
+import { AmbientBackground } from '@/components/ui/ambient-background';
+import { GlassButton } from '@/components/ui/glass-button';
+import { GlassCalendarModal } from '@/components/ui/glass-calendar-modal';
+import { GlassSegmentedControl } from '@/components/ui/glass-segmented-control';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { ConcentricRadii, TypographyTokens } from '@/constants/design-tokens';
+import { Fonts } from '@/constants/theme';
 import { haptics } from '@/services/haptics';
 import { usePlanner } from '@/store/planner-context';
 import type { Priority, RepeatRule, TaskItem } from '@/types/planner';
@@ -102,6 +108,7 @@ function TaskEditorBody({
   const [flagged, setFlagged] = useState(editingTask?.flagged ?? defaultFlagged);
   const [tags, setTags] = useState<string[]>(editingTask?.tags ?? []);
   const [tagInput, setTagInput] = useState('');
+  const [calendarVisible, setCalendarVisible] = useState(false);
 
   const today = getTodayKey();
   const quickDates = useMemo(
@@ -114,6 +121,9 @@ function TaskEditorBody({
     ],
     [today]
   );
+
+  const isCustomDateSelected =
+    Boolean(dueDate) && !quickDates.some((item) => item.value === dueDate);
 
   const normalizedTime = useMemo(() => {
     const trimmed = customTimeText.trim();
@@ -197,32 +207,25 @@ function TaskEditorBody({
   }, [allTags]);
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.container, { backgroundColor: palette.background }]}>
-        {/* iOS Modal Navigation Header */}
+    <View style={styles.root}>
+      <AmbientBackground />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.container}>
         <View style={[styles.header, { borderBottomColor: palette.separator }]}>
-          <Pressable onPress={onClose} hitSlop={8} style={styles.headerBtn}>
-            <Text style={[styles.cancelText, { color: palette.accent }]}>Отмена</Text>
-          </Pressable>
+          <GlassButton label="Отмена" size="sm" variant="subtle" onPress={onClose} />
 
           <Text style={[styles.headerTitle, { color: palette.text }]}>
             {editingTask ? 'Задача' : 'Новое напоминание'}
           </Text>
 
-          <Pressable
-            onPress={handleSave}
+          <GlassButton
+            label={editingTask ? 'Готово' : 'Добавить'}
+            size="sm"
+            variant="primary"
             disabled={!title.trim()}
-            hitSlop={8}
-            style={styles.headerBtn}>
-            <Text
-              style={[
-                styles.saveText,
-                { color: title.trim() ? palette.accent : palette.textTertiary },
-              ]}>
-              {editingTask ? 'Готово' : 'Добавить'}
-            </Text>
-          </Pressable>
+            onPress={handleSave}
+          />
         </View>
 
         <ScrollView
@@ -230,7 +233,7 @@ function TaskEditorBody({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           {/* Main Title + Notes Card */}
-          <View style={[styles.card, { backgroundColor: palette.card }]}>
+          <GlassSurface level={1} fast radius={ConcentricRadii.card}>
             <TextInput
               value={title}
               onChangeText={setTitle}
@@ -249,11 +252,11 @@ function TaskEditorBody({
               multiline
               style={[styles.notesInput, { color: palette.text }]}
             />
-          </View>
+          </GlassSurface>
 
           {/* Date & Time Section */}
           <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>ДАТА И ВРЕМЯ</Text>
-          <View style={[styles.card, { backgroundColor: palette.card }]}>
+          <GlassSurface level={1} fast radius={ConcentricRadii.card}>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -288,6 +291,36 @@ function TaskEditorBody({
                   </Pressable>
                 );
               })}
+
+              <Pressable
+                onPress={() => {
+                  haptics.selection();
+                  setCalendarVisible(true);
+                }}
+                style={[
+                  styles.chip,
+                  styles.calendarChip,
+                  {
+                    backgroundColor: isCustomDateSelected
+                      ? palette.accent
+                      : palette.inputBackground,
+                  },
+                ]}>
+                <IOSIcon
+                  name="calendar"
+                  size={13}
+                  color={isCustomDateSelected ? '#FFFFFF' : palette.accent}
+                />
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: isCustomDateSelected ? '#FFFFFF' : palette.text },
+                  ]}>
+                  {isCustomDateSelected && dueDate
+                    ? formatShortDateLabel(dueDate)
+                    : 'Календарь'}
+                </Text>
+              </Pressable>
             </ScrollView>
 
             <View style={[styles.separator, { backgroundColor: palette.separator }]} />
@@ -327,7 +360,7 @@ function TaskEditorBody({
                     <Text
                       style={[
                         styles.chipText,
-                        styles.tabular,
+                        TypographyTokens.tabular,
                         { color: selected ? '#FFFFFF' : palette.text },
                       ]}>
                       {time}
@@ -339,7 +372,6 @@ function TaskEditorBody({
 
             <View style={[styles.separator, { backgroundColor: palette.separator }]} />
 
-            {/* Custom time input */}
             <View style={styles.rowControl}>
               <View style={styles.rowLeft}>
                 <View style={[styles.badgeIcon, { backgroundColor: palette.accentSoft }]}>
@@ -368,7 +400,7 @@ function TaskEditorBody({
                 maxLength={5}
                 style={[
                   styles.timeInput,
-                  styles.tabular,
+                  TypographyTokens.tabular,
                   { backgroundColor: palette.inputBackground, color: palette.text },
                 ]}
               />
@@ -385,7 +417,7 @@ function TaskEditorBody({
                     <View>
                       <Text style={[styles.rowLabel, { color: palette.text }]}>Напомнить</Text>
                       <Text style={[styles.rowSub, { color: palette.textSecondary }]}>
-                        Пуш-уведомление в {normalizedTime}
+                        Уведомление в {normalizedTime}
                       </Text>
                     </View>
                   </View>
@@ -437,13 +469,13 @@ function TaskEditorBody({
                 </View>
               </>
             ) : null}
-          </View>
+          </GlassSurface>
 
           {/* Repeat & Priority */}
           <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>
             ПОВТОР И ПРИОРИТЕТ
           </Text>
-          <View style={[styles.card, { backgroundColor: palette.card }]}>
+          <GlassSurface level={1} fast radius={ConcentricRadii.card}>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -477,41 +509,13 @@ function TaskEditorBody({
 
             <View style={[styles.separator, { backgroundColor: palette.separator }]} />
 
-            <View style={styles.rowControl}>
+            <View style={styles.priorityWrap}>
               <Text style={[styles.rowLabel, { color: palette.text }]}>Приоритет</Text>
-              <View style={[styles.segmented, { backgroundColor: palette.inputBackground }]}>
-                {PRIORITIES.map((p) => {
-                  const active = priority === p.id;
-                  return (
-                    <Pressable
-                      key={p.id}
-                      onPress={() => {
-                        haptics.selection();
-                        setPriority(p.id);
-                      }}
-                      style={[
-                        styles.segmentItem,
-                        active && [styles.segmentActive, { backgroundColor: palette.card }],
-                      ]}>
-                      <Text
-                        style={[
-                          styles.segmentText,
-                          {
-                            color: active
-                              ? p.id === 'high'
-                                ? palette.red
-                                : p.id === 'medium'
-                                  ? palette.orange
-                                  : palette.text
-                              : palette.textSecondary,
-                          },
-                        ]}>
-                        {p.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              <GlassSegmentedControl
+                options={PRIORITIES}
+                value={priority}
+                onChange={setPriority}
+              />
             </View>
 
             <View style={[styles.separator, { backgroundColor: palette.separator }]} />
@@ -532,11 +536,11 @@ function TaskEditorBody({
                 trackColor={{ true: palette.orange }}
               />
             </View>
-          </View>
+          </GlassSurface>
 
           {/* List & Tags */}
           <Text style={[styles.sectionLabel, { color: palette.textSecondary }]}>СПИСОК И ТЕГИ</Text>
-          <View style={[styles.card, { backgroundColor: palette.card }]}>
+          <GlassSurface level={1} fast radius={ConcentricRadii.card}>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -646,21 +650,43 @@ function TaskEditorBody({
                   ))}
               </View>
             </View>
-          </View>
+          </GlassSurface>
 
           {editingTask ? (
-            <Pressable
+            <GlassButton
+              label="Удалить задачу"
+              icon="trash"
+              variant="danger"
+              radius={ConcentricRadii.card}
               onPress={handleDelete}
-              style={[styles.deleteBtn, { backgroundColor: palette.card }]}>
-              <Text style={[styles.deleteText, { color: palette.red }]}>Удалить задачу</Text>
-            </Pressable>
+              style={styles.deleteWrap}
+            />
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <GlassCalendarModal
+        visible={calendarVisible}
+        selectedDate={dueDate}
+        allowClear
+        onSelectDate={(nextDate) => {
+          setDueDate(nextDate);
+          if (!nextDate) {
+            setStartTime(undefined);
+            setCustomTimeText('');
+            setReminderEnabled(false);
+          }
+        }}
+        onClose={() => setCalendarVisible(false)}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   container: {
     flex: 1,
   },
@@ -668,44 +694,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerBtn: {
-    minWidth: 74,
-  },
   headerTitle: {
     fontFamily: Fonts.sans,
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  cancelText: {
-    fontFamily: Fonts.sans,
-    fontSize: 17,
-    fontWeight: '400',
-  },
-  saveText: {
-    fontFamily: Fonts.sans,
-    fontSize: 17,
-    fontWeight: '600',
-    textAlign: 'right',
+    ...TypographyTokens.headline,
   },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 48,
-    gap: 12,
-  },
-  card: {
-    borderRadius: Radii.lg,
-    overflow: 'hidden',
+    padding: 18,
+    paddingBottom: 52,
+    gap: 14,
   },
   titleInput: {
     fontFamily: Fonts.sans,
     fontSize: 18,
     fontWeight: '600',
+    letterSpacing: -0.25,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 15,
   },
   notesInput: {
     fontFamily: Fonts.sans,
@@ -713,7 +721,7 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    minHeight: 72,
+    minHeight: 74,
     textAlignVertical: 'top',
   },
   separator: {
@@ -724,8 +732,8 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sans,
     fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.4,
-    marginLeft: 14,
+    letterSpacing: 0.5,
+    marginLeft: 10,
     marginTop: 6,
   },
   chipsScroll: {
@@ -734,17 +742,25 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
-    paddingHorizontal: 13,
+    minHeight: 34,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: Radii.pill,
+    borderRadius: ConcentricRadii.pill,
+  },
+  calendarChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   listChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 13,
+    minHeight: 34,
+    paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: Radii.pill,
+    borderRadius: ConcentricRadii.pill,
   },
   listDot: {
     width: 8,
@@ -756,15 +772,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
   },
-  tabular: {
-    fontVariant: ['tabular-nums'],
-  },
   rowControl: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 11,
+    paddingVertical: 12,
   },
   rowLeft: {
     flexDirection: 'row',
@@ -773,9 +786,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   badgeIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -791,17 +804,17 @@ const styles = StyleSheet.create({
   },
   timeInput: {
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
+    paddingVertical: 8,
+    borderRadius: ConcentricRadii.chip,
     fontSize: 15,
     fontWeight: '600',
-    minWidth: 74,
+    minWidth: 78,
     textAlign: 'center',
   },
   durationWrap: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
+    paddingVertical: 13,
+    gap: 9,
   },
   durationTitle: {
     fontFamily: Fonts.sans,
@@ -814,9 +827,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   durationPill: {
-    paddingHorizontal: 12,
+    minHeight: 34,
+    justifyContent: 'center',
+    paddingHorizontal: 13,
     paddingVertical: 6,
-    borderRadius: 10,
+    borderRadius: ConcentricRadii.pill,
     borderWidth: 1,
   },
   durationText: {
@@ -824,31 +839,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  segmented: {
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: 10,
-    gap: 2,
-  },
-  segmentItem: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  segmentActive: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  segmentText: {
-    fontFamily: Fonts.sans,
-    fontSize: 13,
-    fontWeight: '600',
+  priorityWrap: {
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    gap: 10,
   },
   tagInputWrap: {
-    padding: 14,
+    padding: 15,
     gap: 10,
   },
   tagInputRow: {
@@ -875,9 +872,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   activeTag: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: ConcentricRadii.pill,
   },
   activeTagText: {
     fontFamily: Fonts.sans,
@@ -885,24 +882,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   suggestedTag: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: ConcentricRadii.pill,
   },
   suggestedTagText: {
     fontFamily: Fonts.sans,
     fontSize: 13,
     fontWeight: '500',
   },
-  deleteBtn: {
-    marginTop: 8,
-    borderRadius: Radii.lg,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  deleteText: {
-    fontFamily: Fonts.sans,
-    fontSize: 16,
-    fontWeight: '600',
+  deleteWrap: {
+    marginTop: 4,
   },
 });

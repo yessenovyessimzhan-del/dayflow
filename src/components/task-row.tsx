@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { IOSIcon } from '@/components/ios-icon';
 import { TaskCheckbox } from '@/components/task-checkbox';
+import { ConcentricRadii } from '@/constants/design-tokens';
 import { Fonts } from '@/constants/theme';
 import { usePlanner } from '@/store/planner-context';
 import type { TaskItem, TaskList } from '@/types/planner';
@@ -32,23 +33,17 @@ export function TaskRow({
   const { palette } = usePlanner();
   const overdue = !task.completed && isOverdue(task.dueDate, task.startTime);
 
-  const priorityPrefix =
+  const priorityBadge =
     task.priority === 'high'
-      ? '!!! '
+      ? { label: 'Срочно', color: palette.red, bg: palette.redSoft }
       : task.priority === 'medium'
-        ? '!! '
+        ? { label: 'Важно', color: palette.orange, bg: palette.orangeSoft }
         : task.priority === 'low'
-          ? '! '
-          : '';
-
-  const priorityColor =
-    task.priority === 'high'
-      ? palette.red
-      : task.priority === 'medium'
-        ? palette.orange
-        : palette.accent;
+          ? { label: 'Низкий', color: palette.accent, bg: palette.accentSoft }
+          : null;
 
   const hasMeta =
+    Boolean(priorityBadge) ||
     (showDateBadge && Boolean(task.dueDate)) ||
     Boolean(task.startTime) ||
     task.reminderEnabled ||
@@ -61,7 +56,7 @@ export function TaskRow({
       onPress={() => onPress(task)}
       style={({ pressed }) => [
         styles.row,
-        pressed && { backgroundColor: palette.backgroundElement },
+        pressed && { backgroundColor: palette.inputBackground },
       ]}>
       <View style={styles.contentWrap}>
         <TaskCheckbox
@@ -79,7 +74,7 @@ export function TaskRow({
               borderBottomColor: palette.separator,
             },
           ]}>
-          <View style={styles.mainCol}>
+          <View style={[styles.mainCol, task.completed && styles.completedOpacity]}>
             <Text
               numberOfLines={2}
               style={[
@@ -87,11 +82,6 @@ export function TaskRow({
                 { color: task.completed ? palette.textTertiary : palette.text },
                 task.completed && styles.titleCompleted,
               ]}>
-              {priorityPrefix ? (
-                <Text style={{ color: task.completed ? palette.textTertiary : priorityColor, fontWeight: '700' }}>
-                  {priorityPrefix}
-                </Text>
-              ) : null}
               {task.title}
             </Text>
 
@@ -105,6 +95,14 @@ export function TaskRow({
 
             {hasMeta ? (
               <View style={styles.metaRow}>
+                {priorityBadge && !task.completed ? (
+                  <View style={[styles.priorityPill, { backgroundColor: priorityBadge.bg }]}>
+                    <Text style={[styles.priorityText, { color: priorityBadge.color }]}>
+                      {priorityBadge.label}
+                    </Text>
+                  </View>
+                ) : null}
+
                 {showDateBadge && task.dueDate ? (
                   <View style={styles.metaItem}>
                     <IOSIcon
@@ -123,10 +121,20 @@ export function TaskRow({
                 ) : null}
 
                 {task.startTime ? (
-                  <View style={styles.metaItem}>
+                  <View
+                    style={[
+                      styles.timePill,
+                      {
+                        backgroundColor: overdue
+                          ? palette.redSoft
+                          : task.reminderEnabled
+                            ? palette.accentSoft
+                            : palette.inputBackground,
+                      },
+                    ]}>
                     <IOSIcon
                       name={task.reminderEnabled ? 'bell' : 'clock'}
-                      size={12}
+                      size={11}
                       filled={task.reminderEnabled}
                       color={
                         overdue
@@ -184,7 +192,8 @@ export function TaskRow({
 
           <Pressable
             onPress={() => onToggleFlag(task.id)}
-            hitSlop={10}
+            hitSlop={8}
+            accessibilityLabel={task.flagged ? 'Убрать флажок' : 'Отметить важным'}
             style={styles.flagButton}>
             <IOSIcon
               name="flag"
@@ -206,27 +215,30 @@ const styles = StyleSheet.create({
   contentWrap: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
-    paddingTop: 12,
+    gap: 10,
+    paddingTop: 14,
   },
   body: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    paddingRight: 14,
-    paddingBottom: 12,
+    paddingRight: 10,
+    paddingBottom: 14,
     gap: 8,
   },
   mainCol: {
     flex: 1,
-    gap: 3,
+    gap: 4,
+  },
+  completedOpacity: {
+    opacity: 0.62,
   },
   title: {
     fontFamily: Fonts.sans,
     fontSize: 16,
-    lineHeight: 21,
+    lineHeight: 22,
     fontWeight: '500',
-    letterSpacing: -0.2,
+    letterSpacing: -0.22,
   },
   titleCompleted: {
     textDecorationLine: 'line-through',
@@ -240,8 +252,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
     marginTop: 4,
+  },
+  priorityPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: ConcentricRadii.pill,
+  },
+  priorityText: {
+    fontFamily: Fonts.sans,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  timePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: ConcentricRadii.pill,
   },
   metaItem: {
     flexDirection: 'row',
@@ -259,12 +289,12 @@ const styles = StyleSheet.create({
   listDot: {
     width: 7,
     height: 7,
-    borderRadius: 4,
+    borderRadius: 3.5,
   },
   tagChip: {
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: ConcentricRadii.pill,
   },
   tagText: {
     fontFamily: Fonts.sans,
@@ -272,7 +302,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   flagButton: {
-    paddingTop: 2,
-    paddingLeft: 4,
+    width: 38,
+    height: 38,
+    marginTop: -6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 19,
   },
 });

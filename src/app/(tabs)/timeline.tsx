@@ -6,14 +6,18 @@ import { FloatingAddButton } from '@/components/floating-add-button';
 import { IOSIcon } from '@/components/ios-icon';
 import { TaskCheckbox } from '@/components/task-checkbox';
 import { TaskEditorModal } from '@/components/task-editor-modal';
-import { BottomTabInset, Fonts, MaxContentWidth, Radii } from '@/constants/theme';
+import { GlassButton } from '@/components/ui/glass-button';
+import { GlassCalendarModal } from '@/components/ui/glass-calendar-modal';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { ConcentricRadii, TypographyTokens } from '@/constants/design-tokens';
+import { BottomTabInset, Fonts, MaxContentWidth, resolveSoftNoteTone } from '@/constants/theme';
 import { haptics } from '@/services/haptics';
 import { usePlanner } from '@/store/planner-context';
 import type { TaskItem } from '@/types/planner';
 import {
   formatRussianDateHeader,
   formatTimeRange,
-  getDateRangeAroundToday,
+  getDateRangeAroundDate,
   getDayNumber,
   getTodayKey,
   getWeekdayShort,
@@ -22,11 +26,11 @@ import {
 
 const START_HOUR = 6;
 const END_HOUR = 23;
-const HOUR_HEIGHT = 64;
+const HOUR_HEIGHT = 68;
 const HOURS = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, idx) => START_HOUR + idx);
 
 export default function TimelineScreen() {
-  const { palette, tasks, lists, toggleTaskCompletion } = usePlanner();
+  const { palette, colorScheme, tasks, lists, toggleTaskCompletion } = usePlanner();
   const today = getTodayKey();
   const [selectedDate, setSelectedDate] = useState(today);
   const [nowMinutes, setNowMinutes] = useState(() => {
@@ -35,6 +39,7 @@ export default function TimelineScreen() {
   });
 
   const [editorVisible, setEditorVisible] = useState(false);
+  const [calendarVisible, setCalendarVisible] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
   const [defaultTime, setDefaultTime] = useState<string | undefined>(undefined);
 
@@ -46,7 +51,7 @@ export default function TimelineScreen() {
     return () => clearInterval(timer);
   }, []);
 
-  const days = useMemo(() => getDateRangeAroundToday(2, 11), []);
+  const days = useMemo(() => getDateRangeAroundDate(selectedDate, 3, 10), [selectedDate]);
   const listMap = useMemo(() => new Map(lists.map((l) => [l.id, l])), [lists]);
 
   const dayCounts = useMemo(() => {
@@ -73,7 +78,10 @@ export default function TimelineScreen() {
     () =>
       dayTasks
         .filter((t) => Boolean(t.startTime))
-        .sort((a, b) => (parseTimeToMinutes(a.startTime) ?? 0) - (parseTimeToMinutes(b.startTime) ?? 0)),
+        .sort(
+          (a, b) =>
+            (parseTimeToMinutes(a.startTime) ?? 0) - (parseTimeToMinutes(b.startTime) ?? 0)
+        ),
     [dayTasks]
   );
 
@@ -99,32 +107,42 @@ export default function TimelineScreen() {
   };
 
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={[styles.safe, { backgroundColor: palette.background }]}>
+    <SafeAreaView edges={['top']} style={styles.safe}>
       <View style={styles.outerColumn}>
         {/* Header */}
         <View style={styles.headerRow}>
-          <View>
+          <Pressable
+            onPress={() => {
+              haptics.selection();
+              setCalendarVisible(true);
+            }}
+            style={styles.headerCopy}>
             <Text style={[styles.dateSubtitle, { color: palette.accent }]}>
               {formatRussianDateHeader(selectedDate).toUpperCase()}
             </Text>
             <Text style={[styles.largeTitle, { color: palette.text }]}>Таймлайн</Text>
-          </View>
+          </Pressable>
 
-          {selectedDate !== today ? (
-            <Pressable
-              onPress={() => {
-                haptics.selection();
-                setSelectedDate(today);
-              }}
-              style={[styles.todayPill, { backgroundColor: palette.accentSoft }]}>
-              <Text style={[styles.todayPillText, { color: palette.accent }]}>Сегодня</Text>
-            </Pressable>
-          ) : null}
+          <View style={styles.headerActions}>
+            {selectedDate !== today ? (
+              <GlassButton
+                label="Сегодня"
+                size="sm"
+                variant="tinted"
+                onPress={() => setSelectedDate(today)}
+              />
+            ) : null}
+            <GlassButton
+              icon="calendar"
+              size="icon"
+              variant="glass"
+              accessibilityLabel="Выбрать дату в календаре"
+              onPress={() => setCalendarVisible(true)}
+            />
+          </View>
         </View>
 
-        {/* Horizontal Calendar Strip */}
+        {/* Horizontal Glass Calendar Strip */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -134,62 +152,74 @@ export default function TimelineScreen() {
             const isSelected = dateKey === selectedDate;
             const isToday = dateKey === today;
             const count = dayCounts.get(dateKey) ?? 0;
+
             return (
               <Pressable
                 key={dateKey}
                 onPress={() => {
                   haptics.selection();
                   setSelectedDate(dateKey);
-                }}
-                style={[
-                  styles.dayCell,
-                  {
-                    backgroundColor: isSelected ? palette.accent : palette.card,
-                    borderColor: isToday && !isSelected ? palette.accent : 'transparent',
-                    borderWidth: isToday && !isSelected ? 1.5 : 0,
-                  },
-                ]}>
-                <Text
-                  style={[
-                    styles.weekdayText,
-                    { color: isSelected ? 'rgba(255,255,255,0.85)' : palette.textSecondary },
-                  ]}>
-                  {getWeekdayShort(dateKey)}
-                </Text>
-                <Text
-                  style={[
-                    styles.dayNumberText,
-                    styles.tabular,
-                    { color: isSelected ? '#FFFFFF' : palette.text },
-                  ]}>
-                  {getDayNumber(dateKey)}
-                </Text>
-                <View
-                  style={[
-                    styles.dayDot,
-                    {
-                      backgroundColor:
-                        count > 0
-                          ? isSelected
-                            ? '#FFFFFF'
-                            : palette.accent
-                          : 'transparent',
-                    },
-                  ]}
-                />
+                }}>
+                <GlassSurface
+                  level={isSelected ? 2 : 1}
+                  fast
+                  radius={18}
+                  tintColor={isSelected ? palette.accent : undefined}
+                  borderColor={
+                    isSelected
+                      ? 'rgba(255, 255, 255, 0.35)'
+                      : isToday
+                        ? `${palette.accent}70`
+                        : undefined
+                  }
+                  noShadow={!isSelected}
+                  contentStyle={styles.dayCell}>
+                  <Text
+                    style={[
+                      styles.weekdayText,
+                      {
+                        color: isSelected
+                          ? 'rgba(255, 255, 255, 0.88)'
+                          : palette.textSecondary,
+                      },
+                    ]}>
+                    {getWeekdayShort(dateKey)}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.dayNumberText,
+                      TypographyTokens.tabular,
+                      { color: isSelected ? '#FFFFFF' : palette.text },
+                    ]}>
+                    {getDayNumber(dateKey)}
+                  </Text>
+                  <View
+                    style={[
+                      styles.dayDot,
+                      {
+                        backgroundColor:
+                          count > 0
+                            ? isSelected
+                              ? '#FFFFFF'
+                              : palette.accent
+                            : 'transparent',
+                      },
+                    ]}
+                  />
+                </GlassSurface>
               </Pressable>
             );
           })}
         </ScrollView>
 
         <ScrollView
-          contentContainerStyle={{ paddingBottom: BottomTabInset + 40, paddingTop: 6 }}
+          contentContainerStyle={{ paddingBottom: BottomTabInset + 48, paddingTop: 6, gap: 14 }}
           showsVerticalScrollIndicator={false}>
           {/* Unscheduled / All-day Tray */}
           {unscheduledTasks.length > 0 ? (
             <View style={styles.allDayWrap}>
               <Text style={[styles.allDayTitle, { color: palette.textSecondary }]}>
-                БЕЗ ВРЕМЕНИ ({unscheduledTasks.length})
+                БЕЗ ВРЕМЕНИ · {unscheduledTasks.length}
               </Text>
               <ScrollView
                 horizontal
@@ -197,31 +227,34 @@ export default function TimelineScreen() {
                 contentContainerStyle={styles.allDayScroll}>
                 {unscheduledTasks.map((task) => {
                   const listColor = listMap.get(task.listId)?.color ?? palette.accent;
+                  const tone = resolveSoftNoteTone(listColor, colorScheme);
                   return (
-                    <Pressable
-                      key={task.id}
-                      onPress={() => openEdit(task)}
-                      style={[
-                        styles.allDayCard,
-                        { backgroundColor: palette.card, borderLeftColor: listColor },
-                      ]}>
-                      <TaskCheckbox
-                        checked={task.completed}
-                        priority={task.priority}
-                        accentColor={listColor}
-                        onToggle={() => toggleTaskCompletion(task.id)}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.allDayTaskTitle,
-                          {
-                            color: task.completed ? palette.textTertiary : palette.text,
-                            textDecorationLine: task.completed ? 'line-through' : 'none',
-                          },
-                        ]}>
-                        {task.title}
-                      </Text>
+                    <Pressable key={task.id} onPress={() => openEdit(task)}>
+                      <GlassSurface
+                        level={1}
+                        fast
+                        radius={16}
+                        tintColor={tone.fill}
+                        borderColor={tone.border}
+                        contentStyle={styles.allDayCard}>
+                        <TaskCheckbox
+                          checked={task.completed}
+                          priority={task.priority}
+                          accentColor={tone.accent}
+                          onToggle={() => toggleTaskCompletion(task.id)}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.allDayTaskTitle,
+                            {
+                              color: task.completed ? palette.textTertiary : palette.text,
+                              textDecorationLine: task.completed ? 'line-through' : 'none',
+                            },
+                          ]}>
+                          {task.title}
+                        </Text>
+                      </GlassSurface>
                     </Pressable>
                   );
                 })}
@@ -230,36 +263,39 @@ export default function TimelineScreen() {
           ) : null}
 
           {/* Hourly Time Grid */}
-          <View style={[styles.gridCard, { backgroundColor: palette.card }]}>
+          <GlassSurface
+            level={1}
+            fast
+            radius={ConcentricRadii.panel}
+            contentStyle={styles.gridCard}>
             <View style={[styles.gridInner, { height: HOURS.length * HOUR_HEIGHT }]}>
-              {/* Hour Slots */}
               {HOURS.map((hour, index) => (
                 <Pressable
                   key={hour}
                   onPress={() => openForSlot(hour)}
                   style={[styles.hourRow, { top: index * HOUR_HEIGHT, height: HOUR_HEIGHT }]}>
                   <Text
-                    style={[styles.hourLabel, styles.tabular, { color: palette.textTertiary }]}>
+                    style={[
+                      styles.hourLabel,
+                      TypographyTokens.tabular,
+                      { color: palette.textTertiary },
+                    ]}>
                     {`${String(hour).padStart(2, '0')}:00`}
                   </Text>
-                  <View
-                    style={[
-                      styles.hourLine,
-                      { borderTopColor: palette.separator },
-                    ]}
-                  />
+                  <View style={[styles.hourLine, { borderTopColor: palette.separator }]} />
                 </Pressable>
               ))}
 
-              {/* Scheduled Task Blocks */}
+              {/* Scheduled Task Time Blocks */}
               {scheduledTasks.map((task) => {
                 const startMins = parseTimeToMinutes(task.startTime);
                 if (startMins === null) return null;
                 const clampedStart = Math.max(START_HOUR * 60, startMins);
-                const top = ((clampedStart - START_HOUR * 60) / 60) * HOUR_HEIGHT + 2;
+                const top = ((clampedStart - START_HOUR * 60) / 60) * HOUR_HEIGHT + 3;
                 const duration = Math.max(30, task.durationMinutes ?? 45);
-                const height = Math.max(42, (duration / 60) * HOUR_HEIGHT - 4);
+                const height = Math.max(46, (duration / 60) * HOUR_HEIGHT - 6);
                 const listColor = listMap.get(task.listId)?.color ?? palette.accent;
+                const tone = resolveSoftNoteTone(listColor, colorScheme);
 
                 return (
                   <Pressable
@@ -270,16 +306,20 @@ export default function TimelineScreen() {
                       {
                         top,
                         height,
-                        backgroundColor: task.completed
-                          ? palette.inputBackground
-                          : `${listColor}1A`,
-                        borderLeftColor: task.completed ? palette.textTertiary : listColor,
+                        backgroundColor: task.completed ? palette.inputBackground : tone.fill,
+                        borderColor: task.completed ? palette.separator : tone.border,
                       },
                     ]}>
+                    <View
+                      style={[
+                        styles.blockAccentPill,
+                        { backgroundColor: task.completed ? palette.textTertiary : tone.accent },
+                      ]}
+                    />
                     <TaskCheckbox
                       checked={task.completed}
                       priority={task.priority}
-                      accentColor={listColor}
+                      accentColor={tone.accent}
                       onToggle={() => toggleTaskCompletion(task.id)}
                     />
                     <View style={styles.blockBody}>
@@ -298,13 +338,13 @@ export default function TimelineScreen() {
                         <Text
                           style={[
                             styles.blockTime,
-                            styles.tabular,
-                            { color: task.completed ? palette.textTertiary : listColor },
+                            TypographyTokens.tabular,
+                            { color: task.completed ? palette.textTertiary : tone.accent },
                           ]}>
                           {formatTimeRange(task.startTime, duration)}
                         </Text>
                         {task.reminderEnabled && !task.completed ? (
-                          <IOSIcon name="bell" size={11} filled color={listColor} />
+                          <IOSIcon name="bell" size={11} filled color={tone.accent} />
                         ) : null}
                       </View>
                     </View>
@@ -312,17 +352,20 @@ export default function TimelineScreen() {
                 );
               })}
 
-              {/* Current Time Line */}
+              {/* Glowing Current Time Indicator */}
               {nowOffsetTop !== null ? (
-                <View
-                  pointerEvents="none"
-                  style={[styles.nowLineWrap, { top: nowOffsetTop }]}>
-                  <View style={[styles.nowDot, { backgroundColor: palette.red }]} />
+                <View pointerEvents="none" style={[styles.nowLineWrap, { top: nowOffsetTop }]}>
+                  <View
+                    style={[
+                      styles.nowDot,
+                      { backgroundColor: palette.red, shadowColor: palette.red },
+                    ]}
+                  />
                   <View style={[styles.nowLine, { backgroundColor: palette.red }]} />
                 </View>
               ) : null}
             </View>
-          </View>
+          </GlassSurface>
         </ScrollView>
       </View>
 
@@ -342,6 +385,16 @@ export default function TimelineScreen() {
         defaultTime={defaultTime}
         onClose={() => setEditorVisible(false)}
       />
+
+      <GlassCalendarModal
+        visible={calendarVisible}
+        selectedDate={selectedDate}
+        taskCounts={dayCounts}
+        onSelectDate={(nextDate) => {
+          if (nextDate) setSelectedDate(nextDate);
+        }}
+        onClose={() => setCalendarVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -350,56 +403,52 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     alignItems: 'center',
+    backgroundColor: 'transparent',
   },
   outerColumn: {
     flex: 1,
     width: '100%',
     maxWidth: MaxContentWidth,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    marginTop: 10,
-    marginBottom: 12,
+    marginTop: 12,
+    marginBottom: 14,
+  },
+  headerCopy: {
+    flex: 1,
+    gap: 3,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   dateSubtitle: {
     fontFamily: Fonts.sans,
     fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 0.7,
+    letterSpacing: 0.8,
   },
   largeTitle: {
     fontFamily: Fonts.sans,
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '700',
-    letterSpacing: -0.6,
-  },
-  todayPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: Radii.pill,
-    marginBottom: 4,
-  },
-  todayPillText: {
-    fontFamily: Fonts.sans,
-    fontSize: 14,
-    fontWeight: '600',
+    ...TypographyTokens.largeTitle,
   },
   dateStripScroll: {
     flexGrow: 0,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   dateStrip: {
-    gap: 8,
-    paddingVertical: 2,
+    gap: 9,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
   },
   dayCell: {
-    width: 50,
-    height: 68,
-    borderRadius: 16,
+    width: 54,
+    height: 72,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
@@ -421,31 +470,27 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
     marginTop: 1,
   },
-  tabular: {
-    fontVariant: ['tabular-nums'],
-  },
   allDayWrap: {
-    marginBottom: 12,
-    gap: 6,
+    gap: 8,
   },
   allDayTitle: {
     fontFamily: Fonts.sans,
     fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
     marginLeft: 4,
   },
   allDayScroll: {
-    gap: 8,
+    gap: 10,
+    paddingVertical: 2,
   },
   allDayCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: Radii.md,
-    borderLeftWidth: 3.5,
+    gap: 6,
+    paddingLeft: 12,
+    paddingRight: 14,
+    paddingVertical: 9,
     maxWidth: 230,
   },
   allDayTaskTitle: {
@@ -455,10 +500,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   gridCard: {
-    borderRadius: Radii.xl,
-    paddingVertical: 10,
-    paddingRight: 12,
-    overflow: 'hidden',
+    paddingVertical: 14,
+    paddingRight: 14,
   },
   gridInner: {
     position: 'relative',
@@ -471,12 +514,12 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   hourLabel: {
-    width: 56,
+    width: 58,
     textAlign: 'right',
-    paddingRight: 10,
+    paddingRight: 12,
     fontFamily: Fonts.sans,
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '600',
     marginTop: -7,
   },
   hourLine: {
@@ -486,15 +529,21 @@ const styles = StyleSheet.create({
   },
   blockCard: {
     position: 'absolute',
-    left: 60,
+    left: 62,
     right: 4,
-    borderRadius: 12,
-    borderLeftWidth: 4,
+    borderRadius: 15,
+    borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 6,
+  },
+  blockAccentPill: {
+    width: 3.5,
+    alignSelf: 'stretch',
+    borderRadius: 2,
+    marginVertical: 2,
   },
   blockBody: {
     flex: 1,
@@ -504,6 +553,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sans,
     fontSize: 14,
     fontWeight: '600',
+    letterSpacing: -0.15,
   },
   blockMeta: {
     flexDirection: 'row',
@@ -517,16 +567,19 @@ const styles = StyleSheet.create({
   },
   nowLineWrap: {
     position: 'absolute',
-    left: 50,
+    left: 52,
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     zIndex: 20,
   },
   nowDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.65,
+    shadowRadius: 6,
   },
   nowLine: {
     flex: 1,
